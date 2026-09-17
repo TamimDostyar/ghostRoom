@@ -1,1 +1,0 @@
-The only browser with 0 track, 0 ads, and no location track.
