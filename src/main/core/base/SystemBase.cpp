@@ -3,6 +3,13 @@
 #include "../../../header/core/base/SystemBase.hpp"
 
 
+ /*
+ 
+    BASE CLASS
+ 
+ */
+
+
 // use namespace to avoid too many definition
 using namespace std;
 
@@ -34,7 +41,7 @@ namespace SystemWideBase {
 
             string commandExecuter(string cmd){
                 string os = osName();   
-                
+
             }
         };
 }

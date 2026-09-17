@@ -3,4 +3,4 @@
 
 
 using namespace std;
-inline string osName();
+inline string osName();                 
