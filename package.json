@@ -20,6 +20,7 @@
   "homepage": "https://github.com/TamimDostyar/GhostRoom#readme",
   "devDependencies": {
     "@types/express": "^4.17.1",
+    "@types/node": "^26.6.2",
     "typescript": "^7.0.2"
   },
   "dependencies": {
