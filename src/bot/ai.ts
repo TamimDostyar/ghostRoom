@@ -2,8 +2,6 @@ import { Ollama } from "ollama";
 import {MODEL, OLLAMA_URL} from "../configuration/config"
 
 class ArtificialIntelligence{
-
-    // this is going to open and uspnpm add -D @types/nodee artificial ai
     private ollama;
     private prompt; // projected to be edited
 
@@ -11,12 +9,17 @@ class ArtificialIntelligence{
         this.ollama = new Ollama();
         this.prompt = "hello world";
     }
-    async runSystemModel(){
+    async runSystemModel(): Promise<string> {
         const response = await this.ollama.generate({
                 model: MODEL,
                 prompt: this.prompt
             })
-        console.log(response.response)
+
+        const responseResult = response.response;
+        if (responseResult == null){
+            return "";
+        }
+        return responseResult;
     }
 
     async isAvailable(): Promise<boolean> {
@@ -28,3 +31,6 @@ class ArtificialIntelligence{
         }
     }
 }
+
+
+export default ArtificialIntelligence;
