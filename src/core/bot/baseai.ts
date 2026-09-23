@@ -2,7 +2,7 @@ import path from "node:path"
 import fs from "node:fs/promises";
 
 
-class BaseArtificialIntelligence{
+export class BaseArtificialIntelligence{
 
     private skillsPath = path.join(path.resolve("src"), "skills");
     private baseSkill = this.skillsPath + "baseStatement.md"
@@ -20,7 +20,7 @@ class BaseArtificialIntelligence{
         } 
         return skillsAsList;
     }
-    async readBaseSkill(): Promise<String>{
+    async readBaseSkill(): Promise<string>{
         const readBaseSkillFile = await fs.readFile(this.baseSkill);
         return readBaseSkillFile.toString() || "";
     }

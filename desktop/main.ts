@@ -1,13 +1,21 @@
 // Electron entry: opens the window and connects the UI to the real shell.
 import { app, BrowserWindow, ipcMain } from 'electron'
 import { join } from 'path'
-import Terminal from '../core/terminal/terminal'
+import Terminal from '../src/core/terminal/terminal'
+import {SystemPlayer} from '../app'
+
+
+// create folder for test
+let player = new SystemPlayer();
+let root = player.ensureGhostRoot()
+
 
 let terminal: Terminal | null = null
 
+
 ipcMain.on('terminal:start', (event, cols: number, rows: number) => {
   terminal?.kill()
-  terminal = new Terminal({ cols, rows })
+  terminal = new Terminal({ cols, rows, cwd: root })
   terminal.onData((data) => {
     if (!event.sender.isDestroyed()) event.sender.send('terminal:data', data)
   })
