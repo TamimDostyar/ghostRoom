@@ -3,7 +3,6 @@ import { promisify } from 'util';
 
 import { DEVICE_TYPE, OLLAMA_MODELS, OLLAMA_PULL_MODEL, WHICH_OLLAMA, DOWNLOAD_OLLAMA, MODEL } 
 from '../configuration/config';
-import Module from 'module';
 
 interface OllamaData{
     name: string,
@@ -40,17 +39,17 @@ class BaseSystem{
     async checkOllamaExists(): Promise<OllamaData>{
         
         const checkIfOllamaExists = promisify(exec);
-        const whichOllama: string = await checkIfOllamaExists(WHICH_OLLAMA);
-        const ollamaModel: string = await checkIfOllamaExists(OLLAMA_MODELS);
-        
-        if (!whichOllama.includes("not") || whichOllama.includes("found") || ollamaModel.includes(MODEL)){
+        const whichOllama = await checkIfOllamaExists(WHICH_OLLAMA);
+        const ollamaModel = await checkIfOllamaExists(OLLAMA_MODELS);
+
+        if (!(whichOllama.stdout.includes("not") || whichOllama.stdout.includes("found")) || ollamaModel.includes(MODEL)){
             return {name: "Ollama", exists: true, needsDownload: false, model: MODEL}
         }
-
+    
         return {name: "Not Found", exists: false, needsDownload: true, model: ""}
     }
 
-    async statu(): Promise<StatusMessage> {
+    async status(): Promise<StatusMessage> {
         const data = await this.checkOllamaExists();
 
         if (data.exists == false && data.needsDownload == true){
@@ -69,7 +68,11 @@ class BaseSystem{
 async function main(){
     const player = new BaseSystem();
     const playRunner = await player.deviceType();
-    console.log(playRunner)
+    const checkIfOllamaExists = await player.checkOllamaExists();
+    const checkStatus = await player.status();
+    // console.log(playRunner)
+    console.log(checkIfOllamaExists);
+    console.log(checkStatus);
 }
 
 main()
