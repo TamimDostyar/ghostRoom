@@ -10,5 +10,5 @@
     "rootDir": "src",
     "outDir": "dist"
   },
-  "include": ["src"]
+  "include": ["src", "core/base", "core/bot", "core/configuration"]
 }

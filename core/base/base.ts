@@ -1,8 +1,7 @@
 import { exec } from 'child_process';
 import { promisify } from 'util';
 
-import { DEVICE_TYPE, OLLAMA_MODELS, OLLAMA_PULL_MODEL, WHICH_OLLAMA, DOWNLOAD_OLLAMA, MODEL } 
-from '../configuration/config';
+import { DEVICE_TYPE, OLLAMA_MODELS, OLLAMA_PULL_MODEL, WHICH_OLLAMA, DOWNLOAD_OLLAMA, MODEL } from '../configuration/config';
 
 interface OllamaData{
     name: string,

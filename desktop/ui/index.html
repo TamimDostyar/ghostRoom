@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>GhostRoom</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header>
+      <span class="logo">GHOST<span>ROOM</span></span>
+      <span class="pill">Keep it between us</span>
+      <span class="pill" id="shell-status">SHELL OFFLINE</span>
+    </header>
+
+    <main>
+      <section class="panel chat">
+        <h2>GHOST</h2>
+        <div id="messages"></div>
+        <form id="chat-form">
+          <input id="chat-input" placeholder="Beta Text Me" autocomplete="off" />
+          <button>SEND</button>
+        </form>
+      </section>
+
+      <div id="divider"></div>
+
+      <section class="panel terminal">
+        <h2>TERMINAL</h2>
+        <div id="terminal"></div>
+      </section>
+    </main>
+
+    <script type="module" src="./chat.ts"></script>
+    <script type="module" src="./terminal.ts"></script>
+  </body>
+</html>

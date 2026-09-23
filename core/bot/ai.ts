@@ -1,5 +1,5 @@
 import { Ollama } from "ollama";
-import {MODEL, OLLAMA_URL} from "../configuration/config"
+import {MODEL, OLLAMA_URL} from "../../core/configuration/config"
 
 class ArtificialIntelligence{
     private ollama;
