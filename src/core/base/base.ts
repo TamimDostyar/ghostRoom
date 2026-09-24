@@ -19,8 +19,6 @@ class BaseSystem{
 
 
     async systemManager(): Promise<string>{
-        
-
         return "system manager" // projected to be deleted
     }
 
@@ -61,8 +59,6 @@ class BaseSystem{
 
 
 }
-
-
 
 async function main(){
     const player = new BaseSystem();
