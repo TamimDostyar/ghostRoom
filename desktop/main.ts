@@ -9,6 +9,8 @@ import { DriverQueue } from '../src/core/ghost/driverQueue'
 import { ShellIntegration } from '../src/core/terminal/shellIntegration'
 import type { FinishedCommand } from '../src/core/terminal/shellIntegration'
 
+process.env.PATH = ['/opt/homebrew/bin', '/usr/local/bin', process.env.PATH].join(':')
+
 const REPORT_INTERVAL_MS = 3 * 60 * 1000
 const QUIET_EXIT_CODES = [0, 130]
 
