@@ -22,7 +22,6 @@ body {
   font: 13px/1.5 Menlo, monospace;
 }
 
-/* top bar */
 header {
   display: flex;
   align-items: center;
@@ -51,7 +50,6 @@ header {
   border-color: var(--green);
 }
 
-/* two panels side by side */
 main {
   flex: 1;
   display: grid;
@@ -82,13 +80,30 @@ main {
   letter-spacing: 0.15em;
 }
 .chat h2 {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
   color: var(--blue);
+}
+.message.confirm {
+  border-left: 2px solid var(--green);
+}
+.message.confirm button {
+  margin: 6px 6px 0 0;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+#driver {
+  background: transparent;
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
 }
 .terminal h2 {
   color: var(--green);
 }
 
-/* chat */
 #messages {
   flex: 1;
   overflow-y: auto;
@@ -110,6 +125,12 @@ main {
 }
 .message.ghost {
   border-left: 2px solid var(--blue);
+}
+.message.terminal {
+  border: none;
+  padding: 0 10px;
+  opacity: 0.6;
+  font-size: 0.9em;
 }
 #chat-form {
   display: flex;
@@ -135,7 +156,6 @@ main {
   cursor: pointer;
 }
 
-/* terminal */
 #terminal {
   flex: 1;
   min-height: 0;

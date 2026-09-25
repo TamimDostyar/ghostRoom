@@ -1,28 +1,97 @@
-// Electron entry: opens the window and connects the UI to the real shell.
 import { app, BrowserWindow, ipcMain } from 'electron'
+import type { WebContents } from 'electron'
 import { join } from 'path'
 import Terminal from '../src/core/terminal/terminal'
-import {SystemPlayer} from '../app'
+import { SystemPlayer } from '../app'
+import { GhostAssistant } from '../src/core/bot/assistant'
+import { GhostCommands } from '../src/core/ghost/ghostCommands'
+import { DriverQueue } from '../src/core/ghost/driverQueue'
+import { ShellIntegration } from '../src/core/terminal/shellIntegration'
+import type { FinishedCommand } from '../src/core/terminal/shellIntegration'
 
+const REPORT_INTERVAL_MS = 3 * 60 * 1000
+const QUIET_EXIT_CODES = [0, 130]
 
-// create folder for test
-let player = new SystemPlayer();
-let root = player.ensureGhostRoot()
-
-
+const player = new SystemPlayer()
+const ghost = new GhostCommands(player.ghostRoot, player.sessionRoot)
+const shell = new ShellIntegration(player.ghostRoot)
+const assistant = new GhostAssistant()
+const driverQueue = new DriverQueue()
 let terminal: Terminal | null = null
-
 
 ipcMain.on('terminal:start', (event, cols: number, rows: number) => {
   terminal?.kill()
-  terminal = new Terminal({ cols, rows, cwd: root })
+  terminal = new Terminal({
+    cols, rows, cwd: player.ghostRoot,
+    env: {
+      ...(process.env as Record<string, string>),
+      ...shell.env(Terminal.defaultShell()),
+      PATH: `${ghost.binDir}:${process.env.PATH}`
+    }
+  })
+  ghost.onPrint((text) => {
+    if (!event.sender.isDestroyed()) event.sender.send('terminal:data', text)
+  })
   terminal.onData((data) => {
-    if (!event.sender.isDestroyed()) event.sender.send('terminal:data', data)
+    if (event.sender.isDestroyed()) return
+    data = data.replace(GhostCommands.PATTERN, (_match, input: string) => runGhostCommand(input, event.sender))
+    data = shell.process(data, (command) => void onCommandFinished(command, event.sender))
+    event.sender.send('terminal:data', data)
   })
   terminal.start()
 })
 ipcMain.on('terminal:write', (_event, data: string) => terminal?.write(data))
 ipcMain.on('terminal:resize', (_event, cols: number, rows: number) => terminal?.resize(cols, rows))
+
+ipcMain.on('chat:driver', (event, on: boolean) => {
+  ghost.driver = on
+  event.sender.send('chat:driver', ghost.driver)
+})
+
+ipcMain.handle('chat:send', async (_event, text: string) => {
+  const session = ghost.current
+  ghost.record('user', text, session)
+  const reply = await assistant.chat(text, session, ghost.driver)
+  ghost.record('ghost', reply, session)
+  return { text: reply, confirm: ghost.driver ? driverQueue.queue(reply) : undefined }
+})
+
+ipcMain.handle('chat:confirm', (_event, id: number, run: boolean) => {
+  const commands = driverQueue.take(id)
+  if (!commands) return 'Already answered'
+  if (!run) return 'Skipped'
+  if (!ghost.driver) return 'Driver mode is off, nothing ran'
+  commands.forEach((command) => terminal?.run(command))
+  return 'Ran'
+})
+
+setInterval(async () => {
+  for (const sessionId of ghost.reportStore.pendingSessions()) {
+    await ghost.reportStore.flush(sessionId, (activity) => assistant.summarize(activity))
+  }
+}, REPORT_INTERVAL_MS)
+
+function runGhostCommand(input: string, sender: WebContents): string {
+  const { current, driver } = ghost
+  const output = ghost.run(input)
+  if (ghost.current !== current) sender.send('chat:load', ghost.current.messages)
+  if (ghost.driver !== driver) sender.send('chat:driver', ghost.driver)
+  return output
+}
+
+async function onCommandFinished(command: FinishedCommand, sender: WebContents): Promise<void> {
+  if (command.command.trim().startsWith('ghost')) return
+  const session = ghost.current
+  const line = `$ ${command.command}${command.exitCode ? `  (exit ${command.exitCode})` : ''}`
+  ghost.record('terminal', line, session)
+  ghost.reportStore.record(session.id, command)
+  if (!sender.isDestroyed()) sender.send('chat:message', { from: 'terminal', text: line })
+
+  if (QUIET_EXIT_CODES.includes(command.exitCode)) return
+  const reply = await assistant.explainFailure(command)
+  ghost.record('ghost', reply, session)
+  if (!sender.isDestroyed() && ghost.current === session) sender.send('chat:message', { from: 'ghost', text: reply })
+}
 
 function createWindow(): void {
   const win = new BrowserWindow({

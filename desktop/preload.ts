@@ -1,4 +1,3 @@
-// The only functions the UI can call. Available in the UI as `window.terminal`.
 import { contextBridge, ipcRenderer } from 'electron'
 
 const terminal = {
@@ -9,6 +8,23 @@ const terminal = {
     ipcRenderer.on('terminal:data', (_event, data: string) => listener(data))
 }
 
+type ChatMessage = { from: 'user' | 'ghost' | 'terminal', text: string }
+type ChatReply = { text: string, confirm?: { id: number, commands: string[] } }
+
+const chat = {
+  send: (text: string): Promise<ChatReply> => ipcRenderer.invoke('chat:send', text),
+  confirm: (id: number, run: boolean): Promise<string> => ipcRenderer.invoke('chat:confirm', id, run),
+  onLoad: (listener: (messages: ChatMessage[]) => void) =>
+    ipcRenderer.on('chat:load', (_event, messages) => listener(messages)),
+  onMessage: (listener: (message: ChatMessage) => void) =>
+    ipcRenderer.on('chat:message', (_event, message) => listener(message)),
+  setDriver: (on: boolean) => ipcRenderer.send('chat:driver', on),
+  onDriver: (listener: (on: boolean) => void) =>
+    ipcRenderer.on('chat:driver', (_event, on: boolean) => listener(on))
+}
+
 export type TerminalApi = typeof terminal
+export type ChatApi = typeof chat
 
 contextBridge.exposeInMainWorld('terminal', terminal)
+contextBridge.exposeInMainWorld('chat', chat)

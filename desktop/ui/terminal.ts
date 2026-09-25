@@ -1,4 +1,3 @@
-// Terminal panel: xterm.js draws the terminal, the real shell runs in core/terminal.
 import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import '@xterm/xterm/css/xterm.css'
@@ -19,11 +18,9 @@ const container = document.getElementById('terminal')!
 xterm.open(container)
 fit.fit()
 
-// shell output -> screen, keyboard -> shell
 shell.onData((data) => xterm.write(data))
 xterm.onData((data) => shell.write(data))
 
-// keep the shell's size matched to the panel
 xterm.onResize(({ cols, rows }) => shell.resize(cols, rows))
 new ResizeObserver(() => fit.fit()).observe(container)
 

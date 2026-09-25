@@ -1,7 +1,6 @@
 import * as pty from 'node-pty';
 import os from 'os';
 
-
 interface TerminalOptions{
     shell?: string,
     args?: string[],
@@ -20,8 +19,6 @@ class Terminal{
     private exitListeners: ExitListener[] = [];
     private options: Required<TerminalOptions>;
 
-
-
     constructor(options: TerminalOptions = {}){
         this.options = {
             shell: options.shell ?? Terminal.defaultShell(),
@@ -34,7 +31,6 @@ class Terminal{
     }
 
     static defaultShell(): string{
-        
         if (process.platform === 'win32'){
             return 'powershell.exe';
         }
@@ -67,9 +63,8 @@ class Terminal{
         this.process?.write(data);
     }
 
-    // runs a command as if it was typed and entered
     run(command: string): void{
-        this.write(command + '\r');
+        this.write('\x15' + command + '\r');
     }
 
     resize(cols: number, rows: number): void{
@@ -99,7 +94,6 @@ class Terminal{
         this.process = null;
     }
 }
-
 
 export default Terminal;
 export type { TerminalOptions };
