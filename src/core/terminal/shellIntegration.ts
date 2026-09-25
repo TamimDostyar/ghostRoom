@@ -16,7 +16,7 @@ export class ShellIntegration{
     private output = '';
 
     constructor(root: string){
-        this.zdotdir = path.join(root, '.zsh');
+        this.zdotdir = path.join(root, 'zsh');
         this.installHooks();
     }
 

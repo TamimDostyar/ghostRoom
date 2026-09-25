@@ -2,6 +2,7 @@ import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import '@xterm/xterm/css/xterm.css'
 import type { TerminalApi } from '../preload'
+import { banner } from './banner'
 
 const shell = (window as unknown as { terminal: TerminalApi }).terminal
 
@@ -24,6 +25,7 @@ xterm.onData((data) => shell.write(data))
 xterm.onResize(({ cols, rows }) => shell.resize(cols, rows))
 new ResizeObserver(() => fit.fit()).observe(container)
 
+xterm.write(banner(xterm.cols))
 shell.start(xterm.cols, xterm.rows)
 const status = document.getElementById('shell-status')!
 status.textContent = 'SHELL ONLINE'

@@ -15,8 +15,8 @@ const REPORT_INTERVAL_MS = 3 * 60 * 1000
 const QUIET_EXIT_CODES = [0, 130]
 
 const player = new SystemPlayer()
-const ghost = new GhostCommands(player.ghostRoot, player.sessionRoot)
-const shell = new ShellIntegration(player.ghostRoot)
+const ghost = new GhostCommands(player)
+const shell = new ShellIntegration(player.appRoot)
 const assistant = new GhostAssistant()
 const driverQueue = new DriverQueue()
 let terminal: Terminal | null = null
@@ -24,7 +24,7 @@ let terminal: Terminal | null = null
 ipcMain.on('terminal:start', (event, cols: number, rows: number) => {
   terminal?.kill()
   terminal = new Terminal({
-    cols, rows, cwd: player.ghostRoot,
+    cols, rows, cwd: player.workingDir,
     env: {
       ...(process.env as Record<string, string>),
       ...shell.env(Terminal.defaultShell()),

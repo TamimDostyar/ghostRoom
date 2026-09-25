@@ -7,6 +7,7 @@ import { Database } from '../storage/database';
 import { GhostDoctor } from '../doctor/ghostDoctor';
 import { SystemSetupInstallation } from '../configuration/installation';
 import type { Session, SessionMessage } from '../session/session';
+import type { GhostPaths } from '../../../app';
 
 interface Command{
     usage: string,
@@ -39,13 +40,13 @@ export class GhostCommands{
         '--install-requirements': { usage: '--install-requirements', run: () => this.inBackground(this.installRequirements()) },
     };
 
-    constructor(root: string, sessionsDir: string){
-        const db = new Database(root);
-        this.sessions = new SessionStore(sessionsDir, db);
-        this.reportStore = new ReportStore(root, db);
+    constructor(paths: GhostPaths){
+        const db = new Database(paths.dataRoot);
+        this.sessions = new SessionStore(paths.sessionRoot, db);
+        this.reportStore = new ReportStore(paths.dataRoot, db);
         this.session = this.sessions.create();
-        this.commandLog = path.join(root, 'commands.jsonl');
-        this.binDir = path.join(root, '.bin');
+        this.commandLog = path.join(paths.dataRoot, 'commands.jsonl');
+        this.binDir = path.join(paths.appRoot, 'bin');
         this.installScript();
     }
 
