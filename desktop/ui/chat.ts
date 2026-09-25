@@ -11,7 +11,10 @@ const input = document.getElementById('chat-input') as HTMLInputElement
 const driver = document.getElementById('driver')!
 const main = document.querySelector('main')!
 const divider = document.getElementById('divider')!
+const status = document.getElementById('status')!
+const BAR_WIDTH = 20
 let driverOn = false
+let statusTimer: ReturnType<typeof setInterval> | undefined
 
 function append(element: HTMLElement): void {
   messages.append(element)
@@ -165,6 +168,25 @@ chat.onLoad((history) => {
   messages.replaceChildren()
   if (history.length === 0) addMessage('ghost', GREETING)
   for (const message of history) addMessage(message.from, message.text)
+})
+
+function bar(progress: number): string {
+  const filled = Math.round((progress / 100) * BAR_WIDTH)
+  return `[${'|'.repeat(filled)}${'·'.repeat(BAR_WIDTH - filled)}]`
+}
+
+chat.onStatus((current) => {
+  clearInterval(statusTimer)
+  status.hidden = !current
+  if (!current) return
+  if (current.progress !== undefined) {
+    status.textContent = `${current.label} ${bar(current.progress)} ${current.progress}%`
+    return
+  }
+  let tick = 0
+  const render = () => (status.textContent = `${current.label} ${bar((tick++ % (BAR_WIDTH + 1)) * (100 / BAR_WIDTH))}`)
+  render()
+  statusTimer = setInterval(render, 150)
 })
 
 chat.onMessage((message) => addMessage(message.from, message.text))

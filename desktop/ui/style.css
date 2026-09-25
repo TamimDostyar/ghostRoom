@@ -53,7 +53,7 @@ header {
 main {
   flex: 1;
   display: grid;
-  grid-template-columns: var(--chat-width, 40%) 12px 1fr;
+  grid-template-columns: var(--chat-width, 30%) 12px 1fr;
   padding: 12px;
   min-height: 0;
 }
@@ -236,4 +236,12 @@ main {
   min-height: 0;
   padding: 8px;
   background: #030607;
+}
+
+#status {
+  padding: 4px 12px;
+  border-top: 1px solid var(--border);
+  font-size: 11px;
+  color: var(--green);
+  white-space: pre;
 }

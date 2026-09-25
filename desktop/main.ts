@@ -4,6 +4,10 @@ import { join } from 'path'
 import Terminal from '../src/core/terminal/terminal'
 import { SystemPlayer } from '../app'
 import { GhostAssistant } from '../src/core/bot/assistant'
+import { ModelRouter } from '../src/core/bot/router'
+import { OllamaIntelligence } from '../src/core/bot/ai'
+import { QwenIntelligence } from '../src/core/bot/qwen'
+import { QWEN_MODEL } from '../src/core/configuration/config'
 import { GhostCommands } from '../src/core/ghost/ghostCommands'
 import { DriverQueue } from '../src/core/ghost/driverQueue'
 import { ShellIntegration } from '../src/core/terminal/shellIntegration'
@@ -15,9 +19,10 @@ const REPORT_INTERVAL_MS = 3 * 60 * 1000
 const QUIET_EXIT_CODES = [0, 130]
 
 const player = new SystemPlayer()
-const ghost = new GhostCommands(player)
+const router = new ModelRouter([new QwenIntelligence(player.modelsRoot), new OllamaIntelligence()])
+const ghost = new GhostCommands(player, router)
 const shell = new ShellIntegration(player.appRoot)
-const assistant = new GhostAssistant()
+const assistant = new GhostAssistant(router)
 const driverQueue = new DriverQueue()
 let terminal: Terminal | null = null
 
@@ -101,6 +106,17 @@ async function onCommandFinished(command: FinishedCommand, sender: WebContents):
   if (!sender.isDestroyed() && ghost.current === session) sender.send('chat:message', { from: 'ghost', text: reply })
 }
 
+async function setup(sender: WebContents): Promise<void> {
+  const status = (label: string, progress?: number) => {
+    if (!sender.isDestroyed()) sender.send('chat:status', { label, progress })
+  }
+  await ghost.installer.installQwen(
+    (line) => status(line),
+    (progress) => status(`downloading ${QWEN_MODEL}`, progress)
+  )
+  await assistant.load()
+}
+
 function createWindow(): void {
   const win = new BrowserWindow({
     width: 1400,
@@ -109,6 +125,10 @@ function createWindow(): void {
     webPreferences: { preload: join(__dirname, '../preload/preload.js') }
   })
   win.on('closed', () => terminal?.kill())
+  assistant.onStatus((status) => {
+    if (!win.isDestroyed()) win.webContents.send('chat:status', status)
+  })
+  win.webContents.once('did-finish-load', () => void setup(win.webContents))
 
   if (process.env.ELECTRON_RENDERER_URL) {
     win.loadURL(process.env.ELECTRON_RENDERER_URL)

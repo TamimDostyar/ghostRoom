@@ -1,4 +1,4 @@
-import { OllamaIntelligence } from './ai';
+import type { ModelRouter } from './router';
 import type { FinishedCommand } from '../terminal/shellIntegration';
 import type { Session, SessionMessage } from '../session/session';
 import type { Report } from '../report/report';
@@ -12,17 +12,39 @@ const LABEL: Record<SessionMessage['from'], string> = {
     terminal: 'Terminal',
 };
 
+export interface Status{
+    label: string,
+    progress?: number,
+}
+
 export class GhostAssistant{
-    private ollama = new OllamaIntelligence();
+    private statusListener: (status: Status | null) => void = () => {};
+
+    constructor(private router: ModelRouter){}
+
+    onStatus(listener: (status: Status | null) => void): void{
+        this.statusListener = listener;
+    }
+
+    async load(): Promise<boolean>{
+        const model = this.router.current;
+        const ready = await model.isAvailable((progress) => this.statusListener({ label: `loading ${model.name}`, progress }));
+        this.statusListener(null);
+        return ready;
+    }
 
     async ask(prompt: string): Promise<string>{
-        if (!(await this.ollama.isAvailable())){
-            return 'Ollama is not available.';
+        const model = this.router.current;
+        if (!(await this.load())){
+            return `${model.name} is not available. Run ghost --doctor`;
         }
+        this.statusListener({ label: `${model.name} thinking` });
         try {
-            return await this.ollama.runSystemModel(prompt);
+            return await model.runSystemModel(prompt);
         } catch (error) {
-            return `Ollama error: ${(error as Error).message}`;
+            return `${model.name} error: ${(error as Error).message}`;
+        } finally {
+            this.statusListener(null);
         }
     }
 

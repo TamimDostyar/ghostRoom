@@ -6,6 +6,7 @@ import { ReportStore } from '../report/report';
 import { Database } from '../storage/database';
 import { GhostDoctor } from '../doctor/ghostDoctor';
 import { SystemSetupInstallation } from '../configuration/installation';
+import type { ModelRouter } from '../bot/router';
 import type { Session, SessionMessage } from '../session/session';
 import type { GhostPaths } from '../../../app';
 
@@ -26,8 +27,8 @@ export class GhostCommands{
     private sessions: SessionStore;
     private session: Session;
     private commandLog: string;
-    private doctor = new GhostDoctor();
-    private installer = new SystemSetupInstallation();
+    readonly installer: SystemSetupInstallation;
+    private doctor: GhostDoctor;
     private printListener: Print = () => {};
 
     private commands: Record<string, Command> = {
@@ -37,16 +38,20 @@ export class GhostCommands{
         '--driver': { usage: '--driver [yes | no]', run: ([value]) => this.setDriver(value) },
         '--report': { usage: '--report', run: () => this.showReports() },
         '--doctor': { usage: '--doctor', run: () => this.inBackground(this.checkRequirements()) },
+        '--models': { usage: '--models', run: () => this.listModels() },
+        '--model-switch': { usage: '--model-switch MODEL_NAME', run: ([name]) => this.switchModel(name) },
         '--install-requirements': { usage: '--install-requirements', run: () => this.inBackground(this.installRequirements()) },
     };
 
-    constructor(paths: GhostPaths){
+    constructor(paths: GhostPaths, private router: ModelRouter){
         const db = new Database(paths.dataRoot);
         this.sessions = new SessionStore(paths.sessionRoot, db);
         this.reportStore = new ReportStore(paths.dataRoot, db);
         this.session = this.sessions.create();
         this.commandLog = path.join(paths.dataRoot, 'commands.jsonl');
         this.binDir = path.join(paths.appRoot, 'bin');
+        this.installer = new SystemSetupInstallation(paths.modelsRoot);
+        this.doctor = new GhostDoctor(paths.modelsRoot);
         this.installScript();
     }
 
@@ -113,6 +118,17 @@ export class GhostCommands{
         return [this.driver ? 'Driver mode on: Ghost can run commands in this terminal after you approve them' : 'Driver mode off'];
     }
 
+    private listModels(): string[]{
+        return this.router.list().map((name) => name === this.router.current.name ? `${name} (current)` : name);
+    }
+
+    private switchModel(name: string | undefined): string[]{
+        if (!name){
+            return [`usage: ghost ${this.commands['--model-switch'].usage}`];
+        }
+        return [this.router.switch(name) ? `Switched to ${name}` : `No model named ${name}. Try ghost --models`];
+    }
+
     private showReports(): string[]{
         const all = this.reportStore.list(this.session.id);
         if (all.length === 0){
@@ -132,7 +148,7 @@ export class GhostCommands{
     }
 
     private installRequirements(): Promise<void>{
-        return this.installer.installOllamaToSystem((line) => this.print(line));
+        return this.installer.installAll((line) => this.print(line));
     }
 
     private inBackground(task: Promise<void>): string[]{

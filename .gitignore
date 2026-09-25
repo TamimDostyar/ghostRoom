@@ -5,3 +5,5 @@ out
 .env
 runSystem.shbuild
 release
+
+models/

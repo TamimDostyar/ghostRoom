@@ -1,8 +1,10 @@
 import { Ollama } from "ollama";
 import { MODEL, OLLAMA_URL } from "../configuration/config";
 import { BaseArtificialIntelligence } from "./baseai";
+import type { GhostModel } from "./router";
 
-export class OllamaIntelligence extends BaseArtificialIntelligence{
+export class OllamaIntelligence extends BaseArtificialIntelligence implements GhostModel{
+    readonly name = MODEL;
     private ollama = new Ollama();
 
     async runSystemModel(prompt: string = "Ready?"): Promise<string>{
