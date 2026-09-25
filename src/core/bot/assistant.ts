@@ -65,11 +65,13 @@ export class GhostAssistant{
 
     summarize(activity: string): Promise<string>{
         return this.ask(
-            `You are keeping a running report for a security assessment / CTF.\n` +
-            `Below are the terminal commands and their output since the last report.\n` +
-            `Summarize what was attempted and what was learned. Note any vulnerabilities found, ` +
-            `flags or credentials captured, and how they were obtained (e.g. "captured FLAG by doing Z"). ` +
-            `Be concise and factual; if nothing notable happened, say so.\n\n${activity}`
+            `You are keeping a strictly factual running log for an authorized security assessment.\n` +
+            `Below are the terminal commands and their real output since the last report.\n` +
+            `Summarize only what actually happened, using only the output shown. Words like "clear", ` +
+            `"ls", or "cd" are shell commands, not usernames, credentials, or findings. Do NOT invent ` +
+            `vulnerabilities, credentials, usernames, or findings, and only mention a flag, credential, ` +
+            `or vulnerability if it appears verbatim in the output above. Be concise. If nothing ` +
+            `notable happened, reply with exactly "No notable activity." and nothing else.\n\n${activity}`
         );
     }
 
@@ -86,11 +88,22 @@ export class GhostAssistant{
     private static withMemory(session: Session, reports: Report[], recent: FinishedCommand[]): string{
         const parts: string[] = [];
 
+        const messages = session.messages.slice(-MEMORY_TURNS);
+        const lastUser = [...messages].reverse().find((message) => message.from === 'user');
+
+        const transcript = messages
+            .map((message) => `${LABEL[message.from]}: ${message.text}`)
+            .join('\n');
+        parts.push(`Conversation so far:\n${transcript}`);
+
         if (reports.length > 0){
             const memory = reports
                 .map((report) => `[${report.at.slice(0, 16).replace('T', ' ')}] ${report.summary}`)
                 .join('\n\n');
-            parts.push(`Earlier in this investigation (summarized memory):\n${memory}`);
+            parts.push(
+                `Background — earlier summarized activity for this session. Context only; ` +
+                `do not repeat it unless the user's message is actually asking about it:\n${memory}`
+            );
         }
 
         if (recent.length > 0){
@@ -101,22 +114,22 @@ export class GhostAssistant{
                 })
                 .join('\n\n');
             parts.push(
-                `Recent terminal commands and their actual output. This is the real data ` +
-                `from the user's terminal, including file contents printed by commands like cat. ` +
-                `Use it to answer; do not guess or invent file contents you were not shown:\n${activity}`
+                `Background — recent terminal commands and their real output, for reference only. ` +
+                `The text after each "$" is a shell command the user typed (e.g. "clear", "ls -a"); ` +
+                `these are commands, NOT usernames, credentials, or findings. Draw on this only when ` +
+                `the user's message is actually about the terminal or these results:\n${activity}`
             );
         }
 
-        const transcript = session.messages
-            .slice(-MEMORY_TURNS)
-            .map((message) => `${LABEL[message.from]}: ${message.text}`)
-            .join('\n');
-        parts.push(`Conversation so far:\n${transcript}`);
-
         parts.push(
-            `Answer the user's most recent message above, and only what it asks. Be concise: ` +
-            `do not recap every command or explain things the user did not ask about. If you ` +
-            `lack the information to answer, say so plainly instead of guessing.`
+            `Answer the user's most recent message` +
+            (lastUser ? ` ("${lastUser.text.slice(0, 200)}")` : '') +
+            `, and only what it asks. If it is a greeting or a question about who you are, ` +
+            `simply introduce yourself as Ghost and offer to help — do not report any security ` +
+            `findings. Be concise: do not recap every command or explain things the user did not ` +
+            `ask about. Never invent vulnerabilities, credentials, usernames, findings, or file ` +
+            `contents that are not literally present in the terminal output above. If you lack the ` +
+            `information to answer, say so plainly instead of guessing.`
         );
 
         return parts.join('\n\n');

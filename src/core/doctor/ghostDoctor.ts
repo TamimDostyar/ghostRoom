@@ -1,10 +1,5 @@
 import { BaseArtificialIntelligence } from '../bot/baseai';
-import { exec } from 'child_process';
-import { promisify } from 'util';
-import { MODEL, WHICH_LLAMA } from '../configuration/config';
-import { QwenIntelligence } from '../bot/qwen';
-
-const run = promisify(exec);
+import { MODEL } from '../configuration/config';
 
 export interface Requirement{
     readonly name: string;
@@ -29,33 +24,11 @@ export class ModelRequirement implements Requirement{
     }
 }
 
-export class LlamaRequirement implements Requirement{
-    readonly name = 'llama.cpp';
-
-    isInstalled(): Promise<boolean>{
-        return run(WHICH_LLAMA).then(() => true, () => false);
-    }
-}
-
-export class QwenRequirement implements Requirement{
-    private qwen: QwenIntelligence;
-    readonly name: string;
-
-    constructor(modelsRoot: string){
-        this.qwen = new QwenIntelligence(modelsRoot);
-        this.name = this.qwen.name;
-    }
-
-    async isInstalled(): Promise<boolean>{
-        return this.qwen.hasModel();
-    }
-}
-
 export class GhostDoctor{
     private requirements: Requirement[];
 
-    constructor(modelsRoot: string){
-        this.requirements = [new LlamaRequirement(), new QwenRequirement(modelsRoot), new OllamaRequirement(), new ModelRequirement()];
+    constructor(){
+        this.requirements = [new OllamaRequirement(), new ModelRequirement()];
     }
 
     async check(): Promise<string[]>{

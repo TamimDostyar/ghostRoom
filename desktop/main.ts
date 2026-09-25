@@ -6,8 +6,6 @@ import { SystemPlayer } from '../app'
 import { GhostAssistant } from '../src/core/bot/assistant'
 import { ModelRouter } from '../src/core/bot/router'
 import { OllamaIntelligence } from '../src/core/bot/ai'
-import { QwenIntelligence } from '../src/core/bot/qwen'
-import { QWEN_MODEL } from '../src/core/configuration/config'
 import { GhostCommands } from '../src/core/ghost/ghostCommands'
 import { DriverQueue } from '../src/core/ghost/driverQueue'
 import { ShellIntegration } from '../src/core/terminal/shellIntegration'
@@ -19,7 +17,7 @@ const REPORT_INTERVAL_MS = 3 * 60 * 1000
 const QUIET_EXIT_CODES = [0, 130]
 
 const player = new SystemPlayer()
-const router = new ModelRouter([new QwenIntelligence(player.modelsRoot), new OllamaIntelligence()])
+const router = new ModelRouter([new OllamaIntelligence()])
 const ghost = new GhostCommands(player, router)
 const shell = new ShellIntegration(player.appRoot)
 const assistant = new GhostAssistant(router)
@@ -110,10 +108,7 @@ async function setup(sender: WebContents): Promise<void> {
   const status = (label: string, progress?: number) => {
     if (!sender.isDestroyed()) sender.send('chat:status', { label, progress })
   }
-  await ghost.installer.installQwen(
-    (line) => status(line),
-    (progress) => status(`downloading ${QWEN_MODEL}`, progress)
-  )
+  await ghost.installer.installOllamaToSystem((line) => status(line))
   await assistant.load()
 }
 

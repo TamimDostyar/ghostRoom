@@ -50,8 +50,8 @@ export class GhostCommands{
         this.session = this.sessions.create();
         this.commandLog = path.join(paths.dataRoot, 'commands.jsonl');
         this.binDir = path.join(paths.appRoot, 'bin');
-        this.installer = new SystemSetupInstallation(paths.modelsRoot);
-        this.doctor = new GhostDoctor(paths.modelsRoot);
+        this.installer = new SystemSetupInstallation();
+        this.doctor = new GhostDoctor();
         this.installScript();
     }
 
