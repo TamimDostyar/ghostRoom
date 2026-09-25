@@ -124,7 +124,82 @@ main {
   border-color: var(--green);
 }
 .message.ghost {
+  max-width: 95%;
   border-left: 2px solid var(--blue);
+}
+.message p {
+  margin: 0;
+}
+.message p + p,
+.message p + .code-block,
+.message p + ul,
+.message .code-block + p,
+.message ul + p {
+  margin-top: 6px;
+}
+.message ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+.message li {
+  margin: 2px 0;
+}
+.message strong {
+  color: var(--text);
+  font-weight: bold;
+}
+.message code {
+  padding: 0 4px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: #0c1a1e;
+  color: var(--blue);
+}
+.code-block {
+  margin-top: 6px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: #030607;
+  overflow: hidden;
+  white-space: normal;
+}
+.code-block .code-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 3px 8px;
+  border-bottom: 1px solid var(--border);
+  background: #0a1418;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+.code-block pre {
+  margin: 0;
+  padding: 8px 10px;
+  overflow-x: auto;
+}
+.code-block code {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--green);
+  white-space: pre;
+}
+.copy-btn {
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: transparent;
+  color: var(--dim);
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+}
+.copy-btn:hover {
+  color: var(--green);
+  border-color: var(--green);
 }
 .message.terminal {
   border: none;

@@ -71,4 +71,11 @@ export class Database{
             `SELECT at, commandCount, summary FROM reports WHERE sessionId = ? ORDER BY id ASC`
         ).all(sessionId) as unknown as Report[];
     }
+
+    recentCommands(sessionId: string, limit: number): { command: string, exitCode: number, output: string }[]{
+        const rows = this.db.prepare(
+            `SELECT command, exitCode, output FROM commands WHERE sessionId = ? ORDER BY id DESC LIMIT ?`
+        ).all(sessionId, limit) as unknown as { command: string, exitCode: number, output: string }[];
+        return rows.reverse();
+    }
 }

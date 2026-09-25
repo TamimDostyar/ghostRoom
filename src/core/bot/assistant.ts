@@ -1,6 +1,16 @@
 import { OllamaIntelligence } from './ai';
 import type { FinishedCommand } from '../terminal/shellIntegration';
-import type { Session } from '../session/session';
+import type { Session, SessionMessage } from '../session/session';
+import type { Report } from '../report/report';
+
+const MEMORY_TURNS = 40;
+const OUTPUT_LIMIT = 1500;
+
+const LABEL: Record<SessionMessage['from'], string> = {
+    user: 'User',
+    ghost: 'Ghost',
+    terminal: 'Terminal',
+};
 
 export class GhostAssistant{
     private ollama = new OllamaIntelligence();
@@ -16,8 +26,8 @@ export class GhostAssistant{
         }
     }
 
-    chat(text: string, session: Session, driver: boolean): Promise<string>{
-        const prompt = GhostAssistant.withTerminalContext(text, session);
+    chat(text: string, session: Session, driver: boolean, reports: Report[] = [], recent: FinishedCommand[] = []): Promise<string>{
+        const prompt = GhostAssistant.withMemory(session, reports, recent);
         return this.ask(driver ? GhostAssistant.withDriver(prompt) : prompt);
     }
 
@@ -25,7 +35,8 @@ export class GhostAssistant{
         return this.ask(
             `The user ran this command in their terminal and it failed.\n\n` +
             `Command: ${command.command}\nExit code: ${command.exitCode}\nOutput:\n${command.output}\n\n` +
-            `Briefly say what went wrong and give the corrected command. ` +
+            `Briefly say what went wrong and give the corrected command. Keep it super short, one line command and 1 - 2 sentences only feedback. ` +
+            `Put the corrected command in a bash code block. ` +
             `If it looks like a typo, give the command they most likely meant.`
         );
     }
@@ -46,11 +57,46 @@ export class GhostAssistant{
             `Only use RUN when the user asks you to do something in the terminal.\n\n${prompt}`;
     }
 
-    private static withTerminalContext(text: string, session: Session): string{
-        const recent = session.messages.filter((m) => m.from === 'terminal').slice(-10).map((m) => m.text);
-        if (recent.length === 0){
-            return text;
+    // Ghost is stateless per request, so its memory has to travel in the prompt.
+    // Older, already-flushed activity comes back as report summaries; the recent
+    // back-and-forth (what the user and Ghost said, and terminal activity) comes
+    // back as the transcript. The current user message is already the last turn.
+    private static withMemory(session: Session, reports: Report[], recent: FinishedCommand[]): string{
+        const parts: string[] = [];
+
+        if (reports.length > 0){
+            const memory = reports
+                .map((report) => `[${report.at.slice(0, 16).replace('T', ' ')}] ${report.summary}`)
+                .join('\n\n');
+            parts.push(`Earlier in this investigation (summarized memory):\n${memory}`);
         }
-        return `Recent terminal commands:\n${recent.join('\n')}\n\nUser: ${text}`;
+
+        if (recent.length > 0){
+            const activity = recent
+                .map((command) => {
+                    const output = command.output ? command.output.slice(-OUTPUT_LIMIT) : '(no output)';
+                    return `$ ${command.command}  (exit ${command.exitCode})\n${output}`;
+                })
+                .join('\n\n');
+            parts.push(
+                `Recent terminal commands and their actual output. This is the real data ` +
+                `from the user's terminal, including file contents printed by commands like cat. ` +
+                `Use it to answer; do not guess or invent file contents you were not shown:\n${activity}`
+            );
+        }
+
+        const transcript = session.messages
+            .slice(-MEMORY_TURNS)
+            .map((message) => `${LABEL[message.from]}: ${message.text}`)
+            .join('\n');
+        parts.push(`Conversation so far:\n${transcript}`);
+
+        parts.push(
+            `Answer the user's most recent message above, and only what it asks. Be concise: ` +
+            `do not recap every command or explain things the user did not ask about. If you ` +
+            `lack the information to answer, say so plainly instead of guessing.`
+        );
+
+        return parts.join('\n\n');
     }
 }

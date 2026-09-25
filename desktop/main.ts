@@ -53,7 +53,13 @@ ipcMain.on('chat:driver', (event, on: boolean) => {
 ipcMain.handle('chat:send', async (_event, text: string) => {
   const session = ghost.current
   ghost.record('user', text, session)
-  const reply = await assistant.chat(text, session, ghost.driver)
+  const reply = await assistant.chat(
+    text,
+    session,
+    ghost.driver,
+    ghost.reportStore.list(session.id),
+    ghost.reportStore.recentCommands(session.id)
+  )
   ghost.record('ghost', reply, session)
   return { text: reply, confirm: ghost.driver ? driverQueue.queue(reply) : undefined }
 })

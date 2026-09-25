@@ -21,8 +21,106 @@ function append(element: HTMLElement): void {
 function addMessage(from: Sender, text: string): void {
   const message = document.createElement('div')
   message.className = `message ${from}`
-  message.textContent = text
+  if (from === 'ghost') renderRich(message, text)
+  else message.textContent = text
   append(message)
+}
+
+
+function renderRich(container: HTMLElement, text: string): void {
+  const fence = /```([^\n`]*)\n?([\s\S]*?)```/g
+  let last = 0
+  let match: RegExpExecArray | null
+  while ((match = fence.exec(text))) {
+    renderText(container, text.slice(last, match.index))
+    container.appendChild(codeBlock(match[2].replace(/\n$/, ''), match[1].trim()))
+    last = fence.lastIndex
+  }
+  renderText(container, text.slice(last))
+}
+
+function renderText(container: HTMLElement, text: string): void {
+  const lines = text.split('\n')
+  let i = 0
+  while (i < lines.length) {
+    const line = lines[i]
+    if (line.trim() === '') { i++; continue }
+
+    if (/^\s*\$ /.test(line)) {
+      const commands: string[] = []
+      while (i < lines.length && /^\s*\$ /.test(lines[i])) commands.push(lines[i++].replace(/^\s*\$ /, ''))
+      container.appendChild(codeBlock(commands.join('\n'), 'shell'))
+      continue
+    }
+
+    if (/^\s*[-*] /.test(line)) {
+      const list = document.createElement('ul')
+      while (i < lines.length && /^\s*[-*] /.test(lines[i])) {
+        const item = document.createElement('li')
+        appendInline(item, lines[i++].replace(/^\s*[-*] /, ''))
+        list.appendChild(item)
+      }
+      container.appendChild(list)
+      continue
+    }
+
+    const paragraph = document.createElement('p')
+    appendInline(paragraph, line)
+    container.appendChild(paragraph)
+    i++
+  }
+}
+
+function appendInline(parent: Node, text: string): void {
+  const token = /(`[^`]+`|\*\*[^*]+\*\*)/g
+  let last = 0
+  let match: RegExpExecArray | null
+  while ((match = token.exec(text))) {
+    if (match.index > last) parent.appendChild(document.createTextNode(text.slice(last, match.index)))
+    const raw = match[0]
+    if (raw.startsWith('`')) {
+      const code = document.createElement('code')
+      code.textContent = raw.slice(1, -1)
+      parent.appendChild(code)
+    } else {
+      const strong = document.createElement('strong')
+      strong.textContent = raw.slice(2, -2)
+      parent.appendChild(strong)
+    }
+    last = token.lastIndex
+  }
+  if (last < text.length) parent.appendChild(document.createTextNode(text.slice(last)))
+}
+
+function codeBlock(code: string, language: string): HTMLElement {
+  const box = document.createElement('div')
+  box.className = 'code-block'
+
+  const head = document.createElement('div')
+  head.className = 'code-head'
+  const label = document.createElement('span')
+  label.textContent = language || 'shell'
+  const copy = document.createElement('button')
+  copy.className = 'copy-btn'
+  copy.textContent = 'Copy'
+  copy.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(code)
+      copy.textContent = 'Copied'
+    } catch {
+      copy.textContent = 'Failed'
+    }
+    setTimeout(() => (copy.textContent = 'Copy'), 1200)
+  })
+  head.append(label, copy)
+
+  const pre = document.createElement('pre')
+  const codeEl = document.createElement('code')
+  codeEl.textContent = code
+  pre.appendChild(codeEl)
+
+  box.append(head, pre)
+  return box
 }
 
 function pill(label: string): HTMLButtonElement {
