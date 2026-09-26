@@ -17,4 +17,4 @@ fi
 pnpm exec electron-vite build
 pnpm exec electron-builder --linux
 
-echo "Done: $(ls release/*.AppImage release/*.deb 2>/dev/null)"
+echo "Done: $(ls release/*.AppImage 2>/dev/null)"
