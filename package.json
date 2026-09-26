@@ -69,6 +69,14 @@
       ],
       "category": "public.app-category.developer-tools",
       "identity": null
+    },
+    "linux": {
+      "icon": "build/icon.png",
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Development"
     }
   }
 }
