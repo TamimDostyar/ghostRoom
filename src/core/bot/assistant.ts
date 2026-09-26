@@ -28,7 +28,7 @@ export class GhostAssistant{
 
     async load(): Promise<boolean>{
         const model = this.router.current;
-        const ready = await model.isAvailable((progress) => this.statusListener({ label: `loading ${model.name}`, progress }));
+        const ready = await model.isAvailable((progress) => this.statusListener({ label: `loading Ghost`, progress }));
         this.statusListener(null);
         return ready;
     }
@@ -38,7 +38,7 @@ export class GhostAssistant{
         if (!(await this.load())){
             return `${model.name} is not available. Run ghost --doctor`;
         }
-        this.statusListener({ label: `${model.name} thinking` });
+        this.statusListener({ label: `Ghost thinking` });
         try {
             return await model.runSystemModel(prompt);
         } catch (error) {
@@ -57,7 +57,7 @@ export class GhostAssistant{
         if (!(await this.load())){
             return `${model.name} is not available. Run ghost --doctor`;
         }
-        this.statusListener({ label: `${model.name} thinking` });
+        this.statusListener({ label: `Ghost thinking` });
         try {
             return await model.runChat(turns);
         } catch (error) {
@@ -89,11 +89,6 @@ export class GhostAssistant{
         );
     }
 
-    // Ghost is stateless per request, so its memory has to travel in the request.
-    // The whole session so far comes back as real user/assistant turns (so the
-    // model treats it as a conversation it remembers), preceded by one system
-    // turn carrying driver mode, earlier report summaries, and recent terminal
-    // activity. The current user message is already the last turn in the session.
     private static withMemory(session: Session, reports: Report[], recent: FinishedCommand[], driver: boolean): ChatTurn[]{
         const messages = session.messages.slice(-MEMORY_TURNS);
         const lastUser = [...messages].reverse().find((message) => message.from === 'user');
