@@ -1,27 +1,16 @@
-export type Progress = (percent: number) => void;
+import type { BaseArtificialIntelligence } from './baseai';
 
-export interface ChatTurn{
-    role: 'system' | 'user' | 'assistant';
-    content: string;
-}
-
-export interface GhostModel{
-    readonly name: string;
-    runSystemModel(prompt: string): Promise<string>;
-    runChat(turns: ChatTurn[]): Promise<string>;
-    isAvailable(onProgress?: Progress): Promise<boolean>;
-}
-
+// Holds every model Ghost knows about and which one is in use.
 export class ModelRouter{
-    private models = new Map<string, GhostModel>();
-    private active: GhostModel;
+    private models = new Map<string, BaseArtificialIntelligence>();
+    private active: BaseArtificialIntelligence;
 
-    constructor(models: GhostModel[]){
+    constructor(models: BaseArtificialIntelligence[]){
         models.forEach((model) => this.models.set(model.name, model));
         this.active = models[0];
     }
 
-    get current(): GhostModel{
+    get current(): BaseArtificialIntelligence{
         return this.active;
     }
 
@@ -31,7 +20,10 @@ export class ModelRouter{
 
     switch(name: string): boolean{
         const model = this.models.get(name);
-        if (model) this.active = model;
-        return Boolean(model);
+        if (!model){
+            return false;
+        }
+        this.active = model;
+        return true;
     }
 }

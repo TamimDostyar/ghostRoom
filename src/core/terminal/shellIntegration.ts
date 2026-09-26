@@ -7,6 +7,8 @@ interface FinishedCommand{
     output: string,
 }
 
+// Reads one terminal's output and reports each command when it finishes.
+// The zsh hooks below mark a command's start with OSC 7772;B and its end with OSC 7772;E;<exit code>;<command>.
 export class ShellStream{
     private static readonly PATTERN = /\x1b\]7772;([^\x07]*)\x07/g;
     private static readonly MAX_OUTPUT = 4000;
@@ -14,6 +16,7 @@ export class ShellStream{
     private capturing = false;
     private output = '';
 
+    // Returns the data with the markers removed, ready to display.
     process(data: string, onFinished: (command: FinishedCommand) => void): string{
         let last = 0;
         for (const match of data.matchAll(ShellStream.PATTERN)){
@@ -50,6 +53,7 @@ export class ShellStream{
     }
 }
 
+// Installs zsh hooks (in a private ZDOTDIR that still loads the user's own config) so commands can be tracked.
 export class ShellIntegration{
     private zdotdir: string;
 

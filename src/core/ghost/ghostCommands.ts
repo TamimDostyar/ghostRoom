@@ -5,10 +5,10 @@ import { SessionStore } from '../session/session';
 import { ReportStore } from '../report/report';
 import { Database } from '../storage/database';
 import { GhostDoctor } from '../doctor/ghostDoctor';
-import { SystemSetupInstallation } from '../configuration/installation';
+import { OllamaInstaller } from '../configuration/ollamaInstaller';
+import type { AppPaths } from '../configuration/paths';
 import type { ModelRouter } from '../bot/router';
 import type { Session, SessionMessage } from '../session/session';
-import type { GhostPaths } from '../../../app';
 
 interface Command{
     usage: string,
@@ -17,18 +17,19 @@ interface Command{
 
 type Print = (text: string) => void;
 
+
 export class GhostCommands{
     static readonly PATTERN = /\x1b\]7771;([^\x07]*)\x07/g;
 
     readonly binDir: string;
     readonly reportStore: ReportStore;
+    readonly installer = new OllamaInstaller();
     driver = false;
 
     private sessions: SessionStore;
     private session: Session;
     private commandLog: string;
-    readonly installer: SystemSetupInstallation;
-    private doctor: GhostDoctor;
+    private doctor = new GhostDoctor();
     private printListener: Print = () => {};
 
     private commands: Record<string, Command> = {
@@ -43,15 +44,13 @@ export class GhostCommands{
         '--install-requirements': { usage: '--install-requirements', run: () => this.inBackground(this.installRequirements()) },
     };
 
-    constructor(paths: GhostPaths, private router: ModelRouter){
+    constructor(paths: AppPaths, private router: ModelRouter){
         const db = new Database(paths.dataRoot);
         this.sessions = new SessionStore(paths.sessionRoot, db);
         this.reportStore = new ReportStore(paths.dataRoot, db);
         this.session = this.sessions.create();
         this.commandLog = path.join(paths.dataRoot, 'commands.jsonl');
         this.binDir = path.join(paths.appRoot, 'bin');
-        this.installer = new SystemSetupInstallation();
-        this.doctor = new GhostDoctor();
         this.installScript();
     }
 
@@ -59,6 +58,7 @@ export class GhostCommands{
         return this.session;
     }
 
+    // Where output from background commands (doctor, install) is printed.
     onPrint(listener: Print): void{
         this.printListener = listener;
     }
@@ -67,6 +67,7 @@ export class GhostCommands{
         this.sessions.append(session, from, text);
     }
 
+    // Runs `ghost <input>` and returns what to print in the terminal.
     run(input: string): string{
         const [flag = '', ...args] = input.trim().split(/\s+/);
         this.logCommand(input.trim());
@@ -77,14 +78,14 @@ export class GhostCommands{
     }
 
     private history(): string[]{
-        const all = this.sessions.list();
-        if (all.length === 0){
+        const sessions = this.sessions.list();
+        if (sessions.length === 0){
             return ['No sessions yet.'];
         }
-        return all.map((s) => {
-            const first = s.messages.find((m) => m.from === 'user')?.text ?? '';
-            const current = s.id === this.session.id ? ' (current)' : '';
-            return `${s.id}  ${GhostCommands.formatTime(s.updatedAt)}  ${s.messages.length} msgs  ${first.slice(0, 50)}${current}`;
+        return sessions.map((session) => {
+            const firstQuestion = session.messages.find((message) => message.from === 'user')?.text ?? '';
+            const current = session.id === this.session.id ? ' (current)' : '';
+            return `${session.id}  ${GhostCommands.formatTime(session.updatedAt)}  ${session.messages.length} msgs  ${firstQuestion.slice(0, 50)}${current}`;
         });
     }
 
@@ -130,11 +131,11 @@ export class GhostCommands{
     }
 
     private showReports(): string[]{
-        const all = this.reportStore.list(this.session.id);
-        if (all.length === 0){
+        const reports = this.reportStore.list(this.session.id);
+        if (reports.length === 0){
             return ['No reports yet for this session.'];
         }
-        return all.flatMap((report) => [
+        return reports.flatMap((report) => [
             `[${GhostCommands.formatTime(report.at)}] ${report.commandCount} commands`,
             report.summary,
             '',
@@ -148,9 +149,10 @@ export class GhostCommands{
     }
 
     private installRequirements(): Promise<void>{
-        return this.installer.installAll((line) => this.print(line));
+        return this.installer.install((line) => this.print(line));
     }
 
+    // For slow commands: nothing is printed now, results arrive later through print().
     private inBackground(task: Promise<void>): string[]{
         task.catch((error) => this.print(`ghost: ${(error as Error).message}`));
         return [];

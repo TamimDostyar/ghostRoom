@@ -13,6 +13,7 @@ interface TerminalOptions{
 type DataListener = (data: string) => void;
 type ExitListener = (exitCode: number, signal?: number) => void;
 
+// One pseudo-terminal running a shell.
 class Terminal{
     private process: pty.IPty | null = null;
     private dataListeners: DataListener[] = [];
@@ -63,6 +64,7 @@ class Terminal{
         this.process?.write(data);
     }
 
+    // Ctrl+U clears whatever is half-typed on the prompt before the command is entered.
     run(command: string): void{
         this.write('\x15' + command + '\r');
     }
@@ -81,14 +83,7 @@ class Terminal{
         this.exitListeners.push(listener);
     }
 
-    isRunning(): boolean{
-        return this.process !== null;
-    }
-
-    get pid(): number | undefined{
-        return this.process?.pid;
-    }
-
+    // The foreground program, e.g. "zsh" or "vim".
     get processName(): string | undefined{
         return this.process?.process;
     }

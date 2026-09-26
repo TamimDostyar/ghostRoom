@@ -2,43 +2,46 @@ import { DatabaseSync } from 'node:sqlite';
 import fs from 'node:fs';
 import path from 'node:path';
 
+import type { FinishedCommand } from '../terminal/shellIntegration';
 import type { Report } from '../report/report';
 
 export class Database{
+    private static readonly SCHEMA = `
+        CREATE TABLE IF NOT EXISTS sessions(
+            id TEXT PRIMARY KEY,
+            createdAt TEXT NOT NULL,
+            updatedAt TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS messages(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            sessionId TEXT NOT NULL,
+            sender TEXT NOT NULL,
+            text TEXT NOT NULL,
+            at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS commands(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            sessionId TEXT NOT NULL,
+            command TEXT NOT NULL,
+            exitCode INTEGER NOT NULL,
+            output TEXT NOT NULL,
+            at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS reports(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            sessionId TEXT NOT NULL,
+            at TEXT NOT NULL,
+            commandCount INTEGER NOT NULL,
+            summary TEXT NOT NULL
+        );
+    `;
+
     private db: DatabaseSync;
 
     constructor(root: string){
         fs.mkdirSync(root, { recursive: true });
         this.db = new DatabaseSync(path.join(root, 'ghost.db'));
-        this.db.exec(`
-            CREATE TABLE IF NOT EXISTS sessions(
-                id TEXT PRIMARY KEY,
-                createdAt TEXT NOT NULL,
-                updatedAt TEXT NOT NULL
-            );
-            CREATE TABLE IF NOT EXISTS messages(
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                sessionId TEXT NOT NULL,
-                sender TEXT NOT NULL,
-                text TEXT NOT NULL,
-                at TEXT NOT NULL
-            );
-            CREATE TABLE IF NOT EXISTS commands(
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                sessionId TEXT NOT NULL,
-                command TEXT NOT NULL,
-                exitCode INTEGER NOT NULL,
-                output TEXT NOT NULL,
-                at TEXT NOT NULL
-            );
-            CREATE TABLE IF NOT EXISTS reports(
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                sessionId TEXT NOT NULL,
-                at TEXT NOT NULL,
-                commandCount INTEGER NOT NULL,
-                summary TEXT NOT NULL
-            );
-        `);
+        this.db.exec(Database.SCHEMA);
     }
 
     upsertSession(id: string, createdAt: string, updatedAt: string): void{
@@ -54,16 +57,16 @@ export class Database{
         ).run(sessionId, sender, text, at);
     }
 
-    addCommand(sessionId: string, command: string, exitCode: number, output: string, at: string): void{
+    addCommand(sessionId: string, command: FinishedCommand, at: string): void{
         this.db.prepare(
             `INSERT INTO commands(sessionId, command, exitCode, output, at) VALUES(?, ?, ?, ?, ?)`
-        ).run(sessionId, command, exitCode, output, at);
+        ).run(sessionId, command.command, command.exitCode, command.output, at);
     }
 
-    addReport(sessionId: string, at: string, commandCount: number, summary: string): void{
+    addReport(sessionId: string, report: Report): void{
         this.db.prepare(
             `INSERT INTO reports(sessionId, at, commandCount, summary) VALUES(?, ?, ?, ?)`
-        ).run(sessionId, at, commandCount, summary);
+        ).run(sessionId, report.at, report.commandCount, report.summary);
     }
 
     reports(sessionId: string): Report[]{
@@ -72,10 +75,11 @@ export class Database{
         ).all(sessionId) as unknown as Report[];
     }
 
-    recentCommands(sessionId: string, limit: number): { command: string, exitCode: number, output: string }[]{
-        const rows = this.db.prepare(
+    // Oldest first, so they read in the order they ran.
+    recentCommands(sessionId: string, limit: number): FinishedCommand[]{
+        const newestFirst = this.db.prepare(
             `SELECT command, exitCode, output FROM commands WHERE sessionId = ? ORDER BY id DESC LIMIT ?`
-        ).all(sessionId, limit) as unknown as { command: string, exitCode: number, output: string }[];
-        return rows.reverse();
+        ).all(sessionId, limit) as unknown as FinishedCommand[];
+        return newestFirst.reverse();
     }
 }

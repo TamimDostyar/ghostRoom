@@ -9,5 +9,5 @@
     "noEmit": true,
     "skipLibCheck": true
   },
-  "include": ["*.ts", "ui", "../core/terminal"]
+  "include": ["*.ts", "main", "ui"]
 }

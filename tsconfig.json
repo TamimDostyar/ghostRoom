@@ -5,10 +5,8 @@
     "target": "es2022",
     "esModuleInterop": true,
     "strict": true,
-    "sourceMap": true,
     "skipLibCheck": true,
-    "rootDir": "src",
-    "outDir": "dist"
+    "noEmit": true
   },
-  "include": ["src", "core/base", "core/bot", "core/configuration"]
+  "include": ["src"]
 }

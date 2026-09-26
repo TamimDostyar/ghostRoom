@@ -1,73 +1,48 @@
-import path from "node:path";
-import fs from "node:fs/promises";
-import { existsSync } from "node:fs";
-import { exec } from 'child_process';
-import { promisify } from 'util';
+import path from 'node:path';
+import fs from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 
-import { WHICH_OLLAMA, OLLAMA_MODELS, DOWNLOAD_OLLAMA, MODEL } from '../configuration/config';
-
-const run = promisify(exec);
-
-interface OllamaData{
-    name: string,
-    exists: boolean,
-    needsDownload: boolean,
-    model: string,
+export interface ChatTurn{
+    role: 'system' | 'user' | 'assistant';
+    content: string;
 }
 
-interface StatusMessage{
-    needsDownload: boolean,
-    command: string,
-    model: string,
-}
+// Base for every model Ghost can talk to. Subclasses only need to know how to reach their model;
+// loading Ghost's base skill (the system prompt) is shared here.
+export abstract class BaseArtificialIntelligence{
+    private static readonly BASE_SKILL_FILE = 'baseStatement.md';
 
-export class BaseArtificialIntelligence{
-    private skillsPath = BaseArtificialIntelligence.findSkillsPath();
-    private baseSkill = path.join(this.skillsPath, "baseStatement.md");
+    abstract readonly name: string;
 
-    private static findSkillsPath(): string{
-        for (const start of [__dirname, process.cwd()]){
-            for (let dir = start; ; dir = path.dirname(dir)){
-                const candidate = path.join(dir, "src", "skills");
-                if (existsSync(path.join(candidate, "baseStatement.md"))) return candidate;
-                if (path.dirname(dir) === dir) break;
-            }
-        }
-        return path.resolve("src", "skills");
-    }
+    // One prompt in, one answer out, with the base skill as the system prompt.
+    abstract runPrompt(prompt: string): Promise<string>;
 
-    listSkills(): Promise<string[]>{
-        return fs.readdir(this.skillsPath);
-    }
+    // A full conversation in, the next assistant reply out.
+    abstract runChat(turns: ChatTurn[]): Promise<string>;
 
-    async readBaseSkill(): Promise<string>{
+    abstract isAvailable(): Promise<boolean>;
+
+    private baseSkill = path.join(BaseArtificialIntelligence.findSkillsDir(), BaseArtificialIntelligence.BASE_SKILL_FILE);
+
+    protected async readBaseSkill(): Promise<string>{
         try {
-            return await fs.readFile(this.baseSkill, "utf8");
+            return await fs.readFile(this.baseSkill, 'utf8');
         } catch {
             console.warn(`Ghost base skill not found at ${this.baseSkill}; continuing without it`);
-            return "";
+            return '';
         }
     }
 
-    async checkOllamaExists(): Promise<OllamaData>{
-        try {
-            await run(WHICH_OLLAMA);
-        } catch {
-            return { name: "Not Found", exists: false, needsDownload: true, model: "" };
+    // Walks up from the bundle and the working directory until it finds src/skills.
+    private static findSkillsDir(): string{
+        for (const start of [__dirname, process.cwd()]){
+            for (let dir = start; path.dirname(dir) !== dir; dir = path.dirname(dir)){
+                const candidate = path.join(dir, 'src', 'skills');
+                if (existsSync(path.join(candidate, BaseArtificialIntelligence.BASE_SKILL_FILE))){
+                    return candidate;
+                }
+            }
         }
-
-        const models = await run(OLLAMA_MODELS).then(({ stdout }) => stdout, () => "");
-        if (models.includes(MODEL)){
-            return { name: "Ollama", exists: true, needsDownload: false, model: MODEL };
-        }
-        return { name: "Ollama", exists: true, needsDownload: true, model: "" };
-    }
-
-    async status(): Promise<StatusMessage>{
-        const { exists } = await this.checkOllamaExists();
-        if (!exists){
-            return { needsDownload: true, command: DOWNLOAD_OLLAMA, model: MODEL };
-        }
-        return { needsDownload: false, command: "Already exists", model: "No need to download again" };
+        return path.resolve('src', 'skills');
     }
 }

@@ -1,6 +1,6 @@
-import fs from 'node:fs';
 import path from 'node:path';
 
+import { JsonFileStore } from '../storage/jsonFileStore';
 import type { FinishedCommand } from '../terminal/shellIntegration';
 import type { Database } from '../storage/database';
 
@@ -10,67 +10,54 @@ interface Report{
     summary: string,
 }
 
-export class ReportStore{
-    private dir: string;
-    private buffers = new Map<string, FinishedCommand[]>();
+type Summarize = (activity: string) => Promise<string>;
 
-    constructor(root: string, private db?: Database){
-        this.dir = path.join(root, 'reports');
-        fs.mkdirSync(this.dir, { recursive: true });
+// Collects finished terminal commands per session and periodically turns them into a written report.
+export class ReportStore extends JsonFileStore<Report[]>{
+    private static readonly RECENT_COMMANDS = 12;
+
+    // Commands recorded since the last report, per session id.
+    private pending = new Map<string, FinishedCommand[]>();
+
+    constructor(root: string, private db: Database){
+        super(path.join(root, 'reports'));
     }
 
     record(sessionId: string, command: FinishedCommand): void{
-        const buffer = this.buffers.get(sessionId) ?? [];
-        buffer.push(command);
-        this.buffers.set(sessionId, buffer);
-        this.db?.addCommand(sessionId, command.command, command.exitCode, command.output, new Date().toISOString());
+        const commands = this.pending.get(sessionId) ?? [];
+        commands.push(command);
+        this.pending.set(sessionId, commands);
+        this.db.addCommand(sessionId, command, new Date().toISOString());
     }
 
     list(sessionId: string): Report[]{
-        return this.db ? this.db.reports(sessionId) : this.fileReports(sessionId);
+        return this.db.reports(sessionId);
     }
 
-    recentCommands(sessionId: string, limit = 12): FinishedCommand[]{
-        if (this.db){
-            return this.db.recentCommands(sessionId, limit) as FinishedCommand[];
-        }
-        return (this.buffers.get(sessionId) ?? []).slice(-limit);
+    recentCommands(sessionId: string): FinishedCommand[]{
+        return this.db.recentCommands(sessionId, ReportStore.RECENT_COMMANDS);
     }
 
     pendingSessions(): string[]{
-        return [...this.buffers].filter(([, buffer]) => buffer.length > 0).map(([id]) => id);
+        return [...this.pending]
+            .filter(([, commands]) => commands.length > 0)
+            .map(([sessionId]) => sessionId);
     }
 
-    async flush(sessionId: string, summarize: (activity: string) => Promise<string>): Promise<Report | null>{
-        const buffer = this.buffers.get(sessionId);
-        if (!buffer || buffer.length === 0){
-            return null;
+    async flush(sessionId: string, summarize: Summarize): Promise<void>{
+        const commands = this.pending.get(sessionId);
+        if (!commands || commands.length === 0){
+            return;
         }
-        this.buffers.set(sessionId, []);
+        this.pending.set(sessionId, []);
 
-        const activity = buffer
-            .map((c) => `$ ${c.command}  (exit ${c.exitCode})\n${c.output || '(no output)'}`)
+        const activity = commands
+            .map((command) => `$ ${command.command}  (exit ${command.exitCode})\n${command.output || '(no output)'}`)
             .join('\n\n');
-        const report: Report = { at: new Date().toISOString(), commandCount: buffer.length, summary: await summarize(activity) };
+        const report: Report = { at: new Date().toISOString(), commandCount: commands.length, summary: await summarize(activity) };
 
-        this.db?.addReport(sessionId, report.at, report.commandCount, report.summary);
-        fs.writeFileSync(this.fileFor(sessionId)!, JSON.stringify([...this.fileReports(sessionId), report], null, 2));
-        return report;
-    }
-
-    private fileReports(sessionId: string): Report[]{
-        const file = this.fileFor(sessionId);
-        if (!file || !fs.existsSync(file)){
-            return [];
-        }
-        return JSON.parse(fs.readFileSync(file, 'utf8'));
-    }
-
-    private fileFor(sessionId: string): string | null{
-        if (!/^[\w-]+$/.test(sessionId)){
-            return null;
-        }
-        return path.join(this.dir, `${sessionId}.json`);
+        this.db.addReport(sessionId, report);
+        this.write(sessionId, [...(this.read(sessionId) ?? []), report]);
     }
 }
 

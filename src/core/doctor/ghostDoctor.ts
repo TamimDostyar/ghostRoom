@@ -1,39 +1,37 @@
-import { BaseArtificialIntelligence } from '../bot/baseai';
+import { OllamaProbe } from '../configuration/ollamaProbe';
 import { MODEL } from '../configuration/config';
 
-export interface Requirement{
-    readonly name: string;
-    isInstalled(): Promise<boolean>;
+// Base for one thing Ghost needs installed. Add a subclass and list it in GhostDoctor to check more.
+abstract class Requirement{
+    protected probe = new OllamaProbe();
+
+    abstract readonly name: string;
+    abstract isInstalled(): Promise<boolean>;
 }
 
-export class OllamaRequirement implements Requirement{
+class OllamaRequirement extends Requirement{
     readonly name = 'ollama';
-    private ai = new BaseArtificialIntelligence();
 
-    async isInstalled(): Promise<boolean>{
-        return (await this.ai.checkOllamaExists()).exists;
+    isInstalled(): Promise<boolean>{
+        return this.probe.isInstalled();
     }
 }
 
-export class ModelRequirement implements Requirement{
+class ModelRequirement extends Requirement{
     readonly name = MODEL;
-    private ai = new BaseArtificialIntelligence();
 
-    async isInstalled(): Promise<boolean>{
-        return !(await this.ai.checkOllamaExists()).needsDownload;
+    isInstalled(): Promise<boolean>{
+        return this.probe.hasModel();
     }
 }
 
 export class GhostDoctor{
-    private requirements: Requirement[];
+    private requirements: Requirement[] = [new OllamaRequirement(), new ModelRequirement()];
 
-    constructor(){
-        this.requirements = [new OllamaRequirement(), new ModelRequirement()];
-    }
-
-    async check(): Promise<string[]>{
-        return Promise.all(this.requirements.map(async (requirement) =>
-            `${requirement.name} ${await requirement.isInstalled() ? 'ok' : 'missing, run: ghost --install-requirements'}`
-        ));
+    check(): Promise<string[]>{
+        return Promise.all(this.requirements.map(async (requirement) => {
+            const state = await requirement.isInstalled() ? 'ok' : 'missing, run: ghost --install-requirements';
+            return `${requirement.name} ${state}`;
+        }));
     }
 }
