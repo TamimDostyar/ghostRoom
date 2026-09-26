@@ -1,7 +1,3 @@
-GhostRoom is an app used for cybersecurity engineers to attack and find vulnertabilities in their systems. This is an ethical and authrized software only used to make security better and safer.
-
-
-
 To build on mac:
     - sh build.sh
 
