@@ -3,7 +3,6 @@ import type { Workbench } from './workbench'
 
 type Action = () => void
 
-// App-wide keys. They are caught before xterm sees them, so they never reach the shell.
 export class Shortcuts {
   private readonly modBindings: Record<string, Action>
 
@@ -20,6 +19,7 @@ export class Shortcuts {
     }
   }
 
+  // Capture phase, so these keys are handled before xterm can send them to the shell.
   install(): void {
     window.addEventListener('keydown', (event) => this.handle(event), true)
   }

@@ -1,7 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
 
-// The only way the renderer can reach the main process. Each channel is handled in desktop/main/.
-
 const terminal = {
   platform: process.platform,
   start: (id: number, cols: number, rows: number) => ipcRenderer.send('terminal:start', id, cols, rows),

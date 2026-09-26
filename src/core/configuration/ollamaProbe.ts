@@ -1,7 +1,6 @@
 import { ShellRunner } from '../base/shellRunner';
 import { MODEL, OLLAMA_MODELS, OLLAMA_URL, WHICH_OLLAMA } from './config';
 
-// Answers "is Ollama ready?" questions without changing anything on the system.
 export class OllamaProbe extends ShellRunner{
     isInstalled(): Promise<boolean>{
         return this.succeeds(WHICH_OLLAMA);

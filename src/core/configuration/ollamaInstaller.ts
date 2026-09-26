@@ -6,7 +6,6 @@ import { DOWNLOAD_OLLAMA, MODEL, OLLAMA_PULL_MODEL, WHICH_BREW } from './config'
 
 export type Log = (line: string) => void;
 
-// Installs Ollama, starts its server and downloads the model. Each step stops the chain if it fails.
 export class OllamaInstaller extends ShellRunner{
     private static readonly SERVER_WAIT_SECONDS = 15;
     private static readonly FAILURE_TAIL_LINES = 5;

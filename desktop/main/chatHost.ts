@@ -11,7 +11,6 @@ interface ChatReply {
   confirm?: { id: number, commands: string[] }
 }
 
-// Answers the chat:* channels: user messages, driver mode, and approving commands Ghost wants to run.
 export class ChatHost {
   // Success and Ctrl+C are not worth an explanation.
   private static readonly QUIET_EXIT_CODES = [0, 130]
@@ -26,7 +25,6 @@ export class ChatHost {
     this.listen()
   }
 
-  // Logs the command in the chat and, if it failed, asks Ghost to explain why.
   async explainCommand(command: FinishedCommand, sender: WebContents): Promise<void> {
     if (command.command.trim().startsWith('ghost')) return
     const session = this.ghost.current

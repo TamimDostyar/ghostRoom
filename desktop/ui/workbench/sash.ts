@@ -1,6 +1,5 @@
 type DragListener = (event: PointerEvent) => void
 
-// A draggable divider between two areas.
 export class Sash {
   constructor(readonly element: HTMLElement, onDrag: DragListener) {
     element.addEventListener('pointerdown', (event) => {

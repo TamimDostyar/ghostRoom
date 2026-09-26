@@ -8,7 +8,6 @@ import { TerminalView } from './terminalView'
 import type { Group } from './group'
 import type { StatusBar } from '../statusBar'
 
-// Owns every tab and group: opening, closing, moving, splitting, and which tab has focus.
 export class Workbench {
   private readonly editorsElement = document.getElementById('editors')!
   private readonly views = new Map<number, TerminalView>()
@@ -180,7 +179,6 @@ export class Workbench {
     if (this.focused === view) this.focused = null
   }
 
-  // After a tab leaves a group: let an empty group react, then move focus somewhere sensible.
   private afterLeaving(group: Group): void {
     if (group.isEmpty) group.onEmptied()
     const next = group.active ?? this.focusedGroup.active ?? this.editorGroups.find((each) => each.active)?.active

@@ -9,7 +9,6 @@ import { TerminalTheme } from './theme'
 import type { Group } from './group'
 import type { Workbench } from './workbench'
 
-// One tab: an xterm connected to its own shell in the main process.
 export class TerminalView {
   private static nextId = 1
   private static bannerShown = false

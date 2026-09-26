@@ -4,13 +4,11 @@ import { GhostCommands } from '../../src/core/ghost/ghostCommands'
 import type { FinishedCommand, ShellStream } from '../../src/core/terminal/shellIntegration'
 
 export interface TerminalSessionHooks {
-  // Replaces a `ghost ...` request found in the output with the text to show instead.
   runGhostCommand(input: string, sender: WebContents): string
   onCommandFinished(command: FinishedCommand, sender: WebContents): void
   onExit(session: TerminalSession): void
 }
 
-// One renderer tab connected to one shell. Pipes output to the tab and reports what the shell is running.
 export class TerminalSession {
   private static readonly TITLE_POLL_MS = 700
 

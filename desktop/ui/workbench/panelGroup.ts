@@ -3,7 +3,6 @@ import { IconButton } from './iconButton'
 import { Keyboard } from './keyboard'
 import type { Workbench } from './workbench'
 
-// The terminal panel along the bottom. It hides itself when its last terminal closes.
 export class PanelGroup extends Group {
   constructor(workbench: Workbench) {
     super(workbench, 'panel')

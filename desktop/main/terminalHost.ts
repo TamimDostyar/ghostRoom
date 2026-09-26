@@ -8,8 +8,6 @@ import type { FinishedCommand, ShellIntegration } from '../../src/core/terminal/
 
 type CommandFinished = (command: FinishedCommand, sender: WebContents) => void
 
-// Owns every open shell. The renderer picks the id for each tab and talks to it over the terminal:* channels.
-// The "active" terminal is the one the user last clicked into; Ghost prints and runs commands there.
 export class TerminalHost implements TerminalSessionHooks {
   private readonly sessions = new Map<number, TerminalSession>()
   private activeId: number | undefined
@@ -24,6 +22,7 @@ export class TerminalHost implements TerminalSessionHooks {
     this.listen()
   }
 
+  // The terminal the user last clicked into; Ghost prints and runs commands there.
   get active(): TerminalSession | undefined {
     return this.activeId === undefined ? undefined : this.sessions.get(this.activeId)
   }
@@ -68,7 +67,6 @@ export class TerminalHost implements TerminalSessionHooks {
     this.activeId = id
   }
 
-  // The user's environment plus the zsh hooks, with the `ghost` script on PATH.
   private shellEnv(): Record<string, string> {
     return {
       ...(process.env as Record<string, string>),

@@ -17,7 +17,6 @@ interface Command{
 
 type Print = (text: string) => void;
 
-
 export class GhostCommands{
     static readonly PATTERN = /\x1b\]7771;([^\x07]*)\x07/g;
 
@@ -58,7 +57,6 @@ export class GhostCommands{
         return this.session;
     }
 
-    // Where output from background commands (doctor, install) is printed.
     onPrint(listener: Print): void{
         this.printListener = listener;
     }
@@ -67,7 +65,6 @@ export class GhostCommands{
         this.sessions.append(session, from, text);
     }
 
-    // Runs `ghost <input>` and returns what to print in the terminal.
     run(input: string): string{
         const [flag = '', ...args] = input.trim().split(/\s+/);
         this.logCommand(input.trim());

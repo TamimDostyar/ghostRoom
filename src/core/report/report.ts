@@ -12,7 +12,6 @@ interface Report{
 
 type Summarize = (activity: string) => Promise<string>;
 
-// Collects finished terminal commands per session and periodically turns them into a written report.
 export class ReportStore extends JsonFileStore<Report[]>{
     private static readonly RECENT_COMMANDS = 12;
 

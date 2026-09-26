@@ -16,7 +16,6 @@ interface Session{
     messages: SessionMessage[],
 }
 
-// Chat sessions, saved as JSON files (the source of truth) and mirrored into the database.
 export class SessionStore extends JsonFileStore<Session>{
     private static readonly ID_LENGTH = 8;
 

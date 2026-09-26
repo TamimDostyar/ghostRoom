@@ -10,8 +10,6 @@ export interface Status{
 
 type StatusListener = (status: Status | null) => void;
 
-// Everything Ghost says goes through here: it checks the model is up, shows a "thinking" status
-// while it works, and turns model errors into a readable reply instead of throwing.
 export class GhostAssistant{
     private statusListener: StatusListener = () => {};
 

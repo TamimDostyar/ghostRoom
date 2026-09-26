@@ -10,8 +10,6 @@ export interface ChatContext{
     recentCommands: FinishedCommand[],
 }
 
-// Turns a session and what happened in the terminal into the turns sent to the model:
-// one system message with instructions and background, then the conversation itself.
 export class ChatPrompt{
     private static readonly MEMORY_TURNS = 40;
     private static readonly OUTPUT_LIMIT = 1500;

@@ -13,7 +13,6 @@ interface TerminalOptions{
 type DataListener = (data: string) => void;
 type ExitListener = (exitCode: number, signal?: number) => void;
 
-// One pseudo-terminal running a shell.
 class Terminal{
     private process: pty.IPty | null = null;
     private dataListeners: DataListener[] = [];

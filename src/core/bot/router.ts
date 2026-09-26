@@ -1,6 +1,5 @@
 import type { BaseArtificialIntelligence } from './baseai';
 
-// Holds every model Ghost knows about and which one is in use.
 export class ModelRouter{
     private models = new Map<string, BaseArtificialIntelligence>();
     private active: BaseArtificialIntelligence;

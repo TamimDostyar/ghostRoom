@@ -6,7 +6,6 @@ interface LayoutPrefs {
   chatHidden?: boolean
 }
 
-// Sizes and visibility of the chat sidebar and the terminal panel, remembered between launches.
 export class Layout {
   private static readonly PREFS_KEY = 'ghostroom.layout'
   private static readonly CHAT_MIN_WIDTH = 200

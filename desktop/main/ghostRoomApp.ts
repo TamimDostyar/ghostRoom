@@ -10,7 +10,6 @@ import { ShellIntegration } from '../../src/core/terminal/shellIntegration'
 import { TerminalHost } from './terminalHost'
 import { ChatHost } from './chatHost'
 
-// Builds the core services once and connects them to the window.
 export class GhostRoomApp {
   private static readonly REPORT_INTERVAL_MS = 3 * 60 * 1000
 
@@ -55,7 +54,6 @@ export class GhostRoomApp {
     }
   }
 
-  // Installs Ollama and the model if needed, showing each step in the chat status line.
   private async prepareModel(sender: WebContents): Promise<void> {
     await this.ghost.installer.install((line) => {
       if (!sender.isDestroyed()) sender.send('chat:status', { label: line })

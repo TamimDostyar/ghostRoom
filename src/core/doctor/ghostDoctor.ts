@@ -1,7 +1,6 @@
 import { OllamaProbe } from '../configuration/ollamaProbe';
 import { MODEL } from '../configuration/config';
 
-// Base for one thing Ghost needs installed. Add a subclass and list it in GhostDoctor to check more.
 abstract class Requirement{
     protected probe = new OllamaProbe();
 

@@ -16,7 +16,6 @@ export class Banner {
 
   private static readonly TINY = ['GHOSTROOM']
 
-  // 5x5 pixel letters for the medium logo.
   private static readonly GLYPHS: Record<string, string[]> = {
     G: ['.###.', '#....', '#..##', '#...#', '.###.'],
     H: ['#...#', '#...#', '#####', '#...#', '#...#'],

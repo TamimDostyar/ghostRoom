@@ -3,7 +3,6 @@ import { promisify } from 'node:util';
 
 const execAsync = promisify(exec);
 
-// Base class for anything that needs to run a shell command and inspect the result.
 export class ShellRunner{
     private static readonly MAX_OUTPUT_BYTES = 64 * 1024 * 1024;
 

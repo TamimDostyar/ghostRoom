@@ -59,7 +59,6 @@ export class ChatPanel {
     this.append(message)
   }
 
-  // Driver mode: Ghost proposed commands; nothing runs until the user presses RUN.
   private addConfirm(id: number, commands: string[]): void {
     const box = document.createElement('div')
     box.className = 'message confirm'

@@ -7,17 +7,13 @@ export interface ChatTurn{
     content: string;
 }
 
-// Base for every model Ghost can talk to. Subclasses only need to know how to reach their model;
-// loading Ghost's base skill (the system prompt) is shared here.
 export abstract class BaseArtificialIntelligence{
     private static readonly BASE_SKILL_FILE = 'baseStatement.md';
 
     abstract readonly name: string;
 
-    // One prompt in, one answer out, with the base skill as the system prompt.
     abstract runPrompt(prompt: string): Promise<string>;
 
-    // A full conversation in, the next assistant reply out.
     abstract runChat(turns: ChatTurn[]): Promise<string>;
 
     abstract isAvailable(): Promise<boolean>;

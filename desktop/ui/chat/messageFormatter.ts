@@ -1,5 +1,3 @@
-// Turns Ghost's markdown-ish replies into elements: ``` fences and "$ " lines become copyable
-// code blocks, "- " lines become lists, `code` and **bold** are styled inline.
 export class MessageFormatter {
   private static readonly FENCE = /```([^\n`]*)\n?([\s\S]*?)```/g
   private static readonly INLINE = /(`[^`]+`|\*\*[^*]+\*\*)/g

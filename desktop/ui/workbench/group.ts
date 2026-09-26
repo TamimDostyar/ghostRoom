@@ -1,8 +1,6 @@
 import type { TerminalView } from './terminalView'
 import type { Workbench } from './workbench'
 
-// A strip of tabs above the terminal of the selected tab.
-// Subclasses decide which buttons the strip has and what happens when the last tab leaves.
 export abstract class Group {
   readonly element = document.createElement('section')
   readonly views: TerminalView[] = []
@@ -37,7 +35,6 @@ export abstract class Group {
     return []
   }
 
-  // Runs before a tab is added, e.g. to make sure the group is on screen.
   protected reveal(): void {}
 
   get isEmpty(): boolean {

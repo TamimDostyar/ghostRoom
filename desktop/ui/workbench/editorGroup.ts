@@ -3,7 +3,6 @@ import { IconButton } from './iconButton'
 import { Keyboard } from './keyboard'
 import type { Workbench } from './workbench'
 
-// A window in the main area. Several can sit side by side; their widths are shared by weight.
 export class EditorGroup extends Group {
   private static readonly MIN_WIDTH = 160
 
@@ -32,7 +31,6 @@ export class EditorGroup extends Group {
     this.element.style.flex = `${this.weight} 1 0`
   }
 
-  // Moves the border between two neighbouring groups to the pointer.
   static resizePair(left: EditorGroup, right: EditorGroup, pointerX: number): void {
     const leftBox = left.element.getBoundingClientRect()
     const totalWidth = leftBox.width + right.element.getBoundingClientRect().width

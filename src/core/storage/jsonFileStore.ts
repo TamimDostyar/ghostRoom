@@ -1,7 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-// Base for stores that keep one JSON file per id inside a folder.
 // Ids are checked so a crafted id can never point outside that folder.
 export class JsonFileStore<T>{
     private static readonly SAFE_ID = /^[\w-]+$/;
