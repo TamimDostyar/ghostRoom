@@ -1,6 +1,7 @@
 const PORT = 11434;
 
-export const MODEL = "granite4:3b";
+// export const MODEL = "granite4:3b";
+export const MODEL = "kala185/CyberKiller:0.1"
 export const OLLAMA_URL = `http://127.0.0.1:${PORT}/api/tags`;
 
 export const DEVICE_TYPE = "uname -a";

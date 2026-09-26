@@ -1,8 +1,14 @@
 export type Progress = (percent: number) => void;
 
+export interface ChatTurn{
+    role: 'system' | 'user' | 'assistant';
+    content: string;
+}
+
 export interface GhostModel{
     readonly name: string;
     runSystemModel(prompt: string): Promise<string>;
+    runChat(turns: ChatTurn[]): Promise<string>;
     isAvailable(onProgress?: Progress): Promise<boolean>;
 }
 

@@ -1,4 +1,4 @@
-import type { ModelRouter } from './router';
+import type { ChatTurn, ModelRouter } from './router';
 import type { FinishedCommand } from '../terminal/shellIntegration';
 import type { Session, SessionMessage } from '../session/session';
 import type { Report } from '../report/report';
@@ -49,8 +49,22 @@ export class GhostAssistant{
     }
 
     chat(text: string, session: Session, driver: boolean, reports: Report[] = [], recent: FinishedCommand[] = []): Promise<string>{
-        const prompt = GhostAssistant.withMemory(session, reports, recent);
-        return this.ask(driver ? GhostAssistant.withDriver(prompt) : prompt);
+        return this.askChat(GhostAssistant.withMemory(session, reports, recent, driver));
+    }
+
+    private async askChat(turns: ChatTurn[]): Promise<string>{
+        const model = this.router.current;
+        if (!(await this.load())){
+            return `${model.name} is not available. Run ghost --doctor`;
+        }
+        this.statusListener({ label: `${model.name} thinking` });
+        try {
+            return await model.runChat(turns);
+        } catch (error) {
+            return `${model.name} error: ${(error as Error).message}`;
+        } finally {
+            this.statusListener(null);
+        }
     }
 
     explainFailure(command: FinishedCommand): Promise<string>{
@@ -75,26 +89,24 @@ export class GhostAssistant{
         );
     }
 
-    private static withDriver(prompt: string): string{
-        return `You are in driver mode: you control the user's terminal (zsh on macOS).\n` +
-            `To run a command, put it on its own line exactly like this:\nRUN: <command>\n` +
-            `Only use RUN when the user asks you to do something in the terminal.\n\n${prompt}`;
-    }
-
-    // Ghost is stateless per request, so its memory has to travel in the prompt.
-    // Older, already-flushed activity comes back as report summaries; the recent
-    // back-and-forth (what the user and Ghost said, and terminal activity) comes
-    // back as the transcript. The current user message is already the last turn.
-    private static withMemory(session: Session, reports: Report[], recent: FinishedCommand[]): string{
-        const parts: string[] = [];
-
+    // Ghost is stateless per request, so its memory has to travel in the request.
+    // The whole session so far comes back as real user/assistant turns (so the
+    // model treats it as a conversation it remembers), preceded by one system
+    // turn carrying driver mode, earlier report summaries, and recent terminal
+    // activity. The current user message is already the last turn in the session.
+    private static withMemory(session: Session, reports: Report[], recent: FinishedCommand[], driver: boolean): ChatTurn[]{
         const messages = session.messages.slice(-MEMORY_TURNS);
         const lastUser = [...messages].reverse().find((message) => message.from === 'user');
 
-        const transcript = messages
-            .map((message) => `${LABEL[message.from]}: ${message.text}`)
-            .join('\n');
-        parts.push(`Conversation so far:\n${transcript}`);
+        const parts: string[] = [];
+
+        if (driver){
+            parts.push(
+                `You are in driver mode: you control the user's terminal (zsh on macOS).\n` +
+                `To run a command, put it on its own line exactly like this:\nRUN: <command>\n` +
+                `Only use RUN when the user asks you to do something in the terminal.`
+            );
+        }
 
         if (reports.length > 0){
             const memory = reports
@@ -122,6 +134,8 @@ export class GhostAssistant{
         }
 
         parts.push(
+            `You remember this whole conversation — the earlier turns below are what was ` +
+            `already said in this session, so use them when the user refers back to them. ` +
             `Answer the user's most recent message` +
             (lastUser ? ` ("${lastUser.text.slice(0, 200)}")` : '') +
             `, and only what it asks. If it is a greeting or a question about who you are, ` +
@@ -132,6 +146,16 @@ export class GhostAssistant{
             `information to answer, say so plainly instead of guessing.`
         );
 
-        return parts.join('\n\n');
+        const turns: ChatTurn[] = [{ role: 'system', content: parts.join('\n\n') }];
+        for (const message of messages){
+            if (message.from === 'ghost'){
+                turns.push({ role: 'assistant', content: message.text });
+            } else if (message.from === 'terminal'){
+                turns.push({ role: 'user', content: `[${LABEL[message.from]}] ${message.text}` });
+            } else {
+                turns.push({ role: 'user', content: message.text });
+            }
+        }
+        return turns;
     }
 }
