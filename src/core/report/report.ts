@@ -30,8 +30,6 @@ export class ReportStore{
         return this.db ? this.db.reports(sessionId) : this.fileReports(sessionId);
     }
 
-    // The last few commands *with their real output*, so Ghost can answer
-    // questions about files and results from actual data instead of guessing.
     recentCommands(sessionId: string, limit = 12): FinishedCommand[]{
         if (this.db){
             return this.db.recentCommands(sessionId, limit) as FinishedCommand[];
