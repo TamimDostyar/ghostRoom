@@ -9,8 +9,7 @@ const messages = document.getElementById('messages')!
 const form = document.getElementById('chat-form') as HTMLFormElement
 const input = document.getElementById('chat-input') as HTMLInputElement
 const driver = document.getElementById('driver')!
-const main = document.querySelector('main')!
-const divider = document.getElementById('divider')!
+const driverStatus = document.getElementById('driver-status')!
 const status = document.getElementById('status')!
 const BAR_WIDTH = 20
 let driverOn = false
@@ -196,14 +195,8 @@ chat.onDriver((on) => {
   driverOn = on
   driver.textContent = on ? 'DRIVER ON' : 'DRIVER OFF'
   driver.classList.toggle('online', on)
-})
-
-divider.addEventListener('pointerdown', (event) => divider.setPointerCapture(event.pointerId))
-divider.addEventListener('pointermove', (event) => {
-  if (!divider.hasPointerCapture(event.pointerId)) return
-  const box = main.getBoundingClientRect()
-  const percent = ((event.clientX - box.left) / box.width) * 100
-  main.style.setProperty('--chat-width', `${Math.min(70, Math.max(20, percent))}%`)
+  driverStatus.textContent = driver.textContent
+  driverStatus.classList.toggle('online', on)
 })
 
 addMessage('ghost', GREETING)

@@ -1,11 +1,18 @@
 import { contextBridge, ipcRenderer } from 'electron'
 
 const terminal = {
-  start: (cols: number, rows: number) => ipcRenderer.send('terminal:start', cols, rows),
-  write: (data: string) => ipcRenderer.send('terminal:write', data),
-  resize: (cols: number, rows: number) => ipcRenderer.send('terminal:resize', cols, rows),
-  onData: (listener: (data: string) => void) =>
-    ipcRenderer.on('terminal:data', (_event, data: string) => listener(data))
+  platform: process.platform,
+  start: (id: number, cols: number, rows: number) => ipcRenderer.send('terminal:start', id, cols, rows),
+  write: (id: number, data: string) => ipcRenderer.send('terminal:write', id, data),
+  resize: (id: number, cols: number, rows: number) => ipcRenderer.send('terminal:resize', id, cols, rows),
+  focus: (id: number) => ipcRenderer.send('terminal:focus', id),
+  kill: (id: number) => ipcRenderer.send('terminal:kill', id),
+  onData: (listener: (id: number, data: string) => void) =>
+    ipcRenderer.on('terminal:data', (_event, id: number, data: string) => listener(id, data)),
+  onTitle: (listener: (id: number, title: string) => void) =>
+    ipcRenderer.on('terminal:title', (_event, id: number, title: string) => listener(id, title)),
+  onExit: (listener: (id: number) => void) =>
+    ipcRenderer.on('terminal:exit', (_event, id: number) => listener(id))
 }
 
 type ChatMessage = { from: 'user' | 'ghost' | 'terminal', text: string }

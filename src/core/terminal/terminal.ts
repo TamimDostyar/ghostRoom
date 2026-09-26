@@ -89,6 +89,10 @@ class Terminal{
         return this.process?.pid;
     }
 
+    get processName(): string | undefined{
+        return this.process?.process;
+    }
+
     kill(): void{
         this.process?.kill();
         this.process = null;

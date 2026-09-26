@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain } from 'electron'
+import { app, BrowserWindow, Menu, ipcMain } from 'electron'
 import type { WebContents } from 'electron'
 import { join } from 'path'
 import Terminal from '../src/core/terminal/terminal'
@@ -22,11 +22,28 @@ const ghost = new GhostCommands(player, router)
 const shell = new ShellIntegration(player.appRoot)
 const assistant = new GhostAssistant(router)
 const driverQueue = new DriverQueue()
-let terminal: Terminal | null = null
+const TITLE_POLL_MS = 700
+const terminals = new Map<number, Terminal>()
+let activeId: number | undefined
 
-ipcMain.on('terminal:start', (event, cols: number, rows: number) => {
-  terminal?.kill()
-  terminal = new Terminal({
+function activeTerminal(): Terminal | undefined {
+  return activeId === undefined ? undefined : terminals.get(activeId)
+}
+
+function killAll(): void {
+  terminals.forEach((terminal) => terminal.kill())
+  terminals.clear()
+}
+
+ghost.onPrint((text) => {
+  const sender = BrowserWindow.getAllWindows()[0]?.webContents
+  if (sender && !sender.isDestroyed() && activeId !== undefined) sender.send('terminal:data', activeId, text)
+})
+
+ipcMain.on('terminal:start', (event, id: number, cols: number, rows: number) => {
+  const sender = event.sender
+  const stream = shell.stream()
+  const terminal = new Terminal({
     cols, rows, cwd: player.workingDir,
     env: {
       ...(process.env as Record<string, string>),
@@ -34,19 +51,38 @@ ipcMain.on('terminal:start', (event, cols: number, rows: number) => {
       PATH: `${ghost.binDir}:${process.env.PATH}`
     }
   })
-  ghost.onPrint((text) => {
-    if (!event.sender.isDestroyed()) event.sender.send('terminal:data', text)
-  })
+  terminals.set(id, terminal)
+  activeId = id
+
   terminal.onData((data) => {
-    if (event.sender.isDestroyed()) return
-    data = data.replace(GhostCommands.PATTERN, (_match, input: string) => runGhostCommand(input, event.sender))
-    data = shell.process(data, (command) => void onCommandFinished(command, event.sender))
-    event.sender.send('terminal:data', data)
+    if (sender.isDestroyed()) return
+    data = data.replace(GhostCommands.PATTERN, (_match, input: string) => runGhostCommand(input, sender))
+    data = stream.process(data, (command) => void onCommandFinished(command, sender))
+    sender.send('terminal:data', id, data)
+  })
+
+  let title: string | undefined
+  const poll = setInterval(() => {
+    const name = terminal.processName
+    if (!name || name === title || sender.isDestroyed()) return
+    title = name
+    sender.send('terminal:title', id, name)
+  }, TITLE_POLL_MS)
+
+  terminal.onExit(() => {
+    clearInterval(poll)
+    terminals.delete(id)
+    if (activeId === id) activeId = undefined
+    if (!sender.isDestroyed()) sender.send('terminal:exit', id)
   })
   terminal.start()
 })
-ipcMain.on('terminal:write', (_event, data: string) => terminal?.write(data))
-ipcMain.on('terminal:resize', (_event, cols: number, rows: number) => terminal?.resize(cols, rows))
+ipcMain.on('terminal:write', (_event, id: number, data: string) => terminals.get(id)?.write(data))
+ipcMain.on('terminal:resize', (_event, id: number, cols: number, rows: number) => terminals.get(id)?.resize(cols, rows))
+ipcMain.on('terminal:focus', (_event, id: number) => {
+  if (terminals.has(id)) activeId = id
+})
+ipcMain.on('terminal:kill', (_event, id: number) => terminals.get(id)?.kill())
 
 ipcMain.on('chat:driver', (event, on: boolean) => {
   ghost.driver = on
@@ -72,7 +108,9 @@ ipcMain.handle('chat:confirm', (_event, id: number, run: boolean) => {
   if (!commands) return 'Already answered'
   if (!run) return 'Skipped'
   if (!ghost.driver) return 'Driver mode is off, nothing ran'
-  commands.forEach((command) => terminal?.run(command))
+  const terminal = activeTerminal()
+  if (!terminal) return 'No terminal open, nothing ran'
+  commands.forEach((command) => terminal.run(command))
   return 'Ran'
 })
 
@@ -116,10 +154,10 @@ function createWindow(): void {
   const win = new BrowserWindow({
     width: 1400,
     height: 860,
-    backgroundColor: '#05090b',
+    backgroundColor: '#020604',
     webPreferences: { preload: join(__dirname, '../preload/preload.js') }
   })
-  win.on('closed', () => terminal?.kill())
+  win.on('closed', killAll)
   assistant.onStatus((status) => {
     if (!win.isDestroyed()) win.webContents.send('chat:status', status)
   })
@@ -132,5 +170,21 @@ function createWindow(): void {
   }
 }
 
-app.whenReady().then(createWindow)
+// No "Close Window" item so Cmd+W reaches the renderer and closes a tab instead.
+function buildMenu(): void {
+  Menu.setApplicationMenu(Menu.buildFromTemplate([
+    ...(process.platform === 'darwin' ? [{ role: 'appMenu' as const }] : []),
+    { role: 'editMenu' },
+    {
+      label: 'View',
+      submenu: [{ role: 'reload' }, { role: 'toggleDevTools' }, { type: 'separator' }, { role: 'togglefullscreen' }]
+    },
+    { label: 'Window', submenu: [{ role: 'minimize' }, { role: 'zoom' }] }
+  ]))
+}
+
+app.whenReady().then(() => {
+  buildMenu()
+  createWindow()
+})
 app.on('window-all-closed', () => app.quit())

@@ -6,32 +6,58 @@
     <link rel="stylesheet" href="./style.css" />
   </head>
   <body>
-    <header>
+    <header id="titlebar">
       <span class="logo">GHOST<span>ROOM</span></span>
-      <span class="pill">Keep it between us</span>
-      <span class="pill" id="shell-status">SHELL OFFLINE</span>
+      <span class="title-hint">Keep it between us</span>
     </header>
 
-    <main>
-      <section class="panel chat">
-        <h2>GHOST <button id="driver" class="pill">DRIVER OFF</button></h2>
+    <div id="app">
+      <nav id="activity">
+        <button class="act active" data-action="toggle-chat" title="Ghost chat (Mod+B)">
+          <svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z" /></svg>
+        </button>
+        <button class="act" data-action="new-window" title="New window (Mod+T)">
+          <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="1" /><path d="M3 8h18" /></svg>
+        </button>
+        <button class="act" data-action="split" title="Split window (Mod+\)">
+          <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="1" /><path d="M12 4v16" /></svg>
+        </button>
+        <button class="act active" data-action="toggle-panel" title="Terminal panel (Mod+J)">
+          <svg viewBox="0 0 24 24"><path d="M5 8l4 4-4 4M11 16h8" /></svg>
+        </button>
+      </nav>
+
+      <aside id="chat" class="chat">
+        <div class="side-head">
+          <span>GHOST</span>
+          <button id="driver" class="pill">DRIVER OFF</button>
+        </div>
         <div id="messages"></div>
         <div id="status" hidden></div>
         <form id="chat-form">
-          <input id="chat-input" placeholder="Beta Text Me" autocomplete="off" />
-          <button>SEND</button>
+          <input id="chat-input" placeholder="Ask ghost…" autocomplete="off" />
+          <button title="Send">&#x21b5;</button>
         </form>
-      </section>
+      </aside>
 
-      <div id="divider"></div>
+      <div id="chat-sash" class="sash vertical"></div>
 
-      <section class="panel terminal">
-        <h2>TERMINAL</h2>
-        <div id="terminal"></div>
-      </section>
-    </main>
+      <main id="workbench">
+        <section id="editors"></section>
+        <div id="panel-sash" class="sash horizontal"></div>
+        <section id="panel"></section>
+      </main>
+    </div>
+
+    <footer id="statusbar">
+      <span id="shell-status">&#x25cf; SHELL OFFLINE</span>
+      <span id="driver-status">DRIVER OFF</span>
+      <span class="spacer"></span>
+      <span id="active-title"></span>
+      <span id="term-count">0 terminals</span>
+    </footer>
 
     <script type="module" src="./chat.ts"></script>
-    <script type="module" src="./terminal.ts"></script>
+    <script type="module" src="./workbench.ts"></script>
   </body>
 </html>

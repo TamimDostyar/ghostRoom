@@ -7,29 +7,16 @@ interface FinishedCommand{
     output: string,
 }
 
-export class ShellIntegration{
+export class ShellStream{
     private static readonly PATTERN = /\x1b\]7772;([^\x07]*)\x07/g;
     private static readonly MAX_OUTPUT = 4000;
 
-    private zdotdir: string;
     private capturing = false;
     private output = '';
 
-    constructor(root: string){
-        this.zdotdir = path.join(root, 'zsh');
-        this.installHooks();
-    }
-
-    env(shell: string): Record<string, string>{
-        if (path.basename(shell) !== 'zsh'){
-            return {};
-        }
-        return { ZDOTDIR: this.zdotdir, GHOST_USER_ZDOTDIR: process.env.ZDOTDIR ?? process.env.HOME ?? '' };
-    }
-
     process(data: string, onFinished: (command: FinishedCommand) => void): string{
         let last = 0;
-        for (const match of data.matchAll(ShellIntegration.PATTERN)){
+        for (const match of data.matchAll(ShellStream.PATTERN)){
             this.capture(data.slice(last, match.index));
             last = match.index + match[0].length;
 
@@ -38,18 +25,18 @@ export class ShellIntegration{
                 this.capturing = true;
                 this.output = '';
             } else if (kind === 'E'){
-                onFinished({ command: command.join(';'), exitCode: Number(code), output: ShellIntegration.clean(this.output) });
+                onFinished({ command: command.join(';'), exitCode: Number(code), output: ShellStream.clean(this.output) });
                 this.capturing = false;
                 this.output = '';
             }
         }
         this.capture(data.slice(last));
-        return data.replace(ShellIntegration.PATTERN, '');
+        return data.replace(ShellStream.PATTERN, '');
     }
 
     private capture(text: string): void{
         if (this.capturing){
-            this.output = (this.output + text).slice(-ShellIntegration.MAX_OUTPUT);
+            this.output = (this.output + text).slice(-ShellStream.MAX_OUTPUT);
         }
     }
 
@@ -60,6 +47,26 @@ export class ShellIntegration{
             .replace(/\r/g, '')
             .replace(/\n?%\s*$/, '')
             .trim();
+    }
+}
+
+export class ShellIntegration{
+    private zdotdir: string;
+
+    constructor(root: string){
+        this.zdotdir = path.join(root, 'zsh');
+        this.installHooks();
+    }
+
+    stream(): ShellStream{
+        return new ShellStream();
+    }
+
+    env(shell: string): Record<string, string>{
+        if (path.basename(shell) !== 'zsh'){
+            return {};
+        }
+        return { ZDOTDIR: this.zdotdir, GHOST_USER_ZDOTDIR: process.env.ZDOTDIR ?? process.env.HOME ?? '' };
     }
 
     private installHooks(): void{
