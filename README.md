@@ -1,7 +1,7 @@
 # GhostRoom
 
 ![GhostRoom icon](asset/icon.jpg)
-
+![GhostRoom interface](asset/image.jpg)
 GhostRoom is a private, local-first desktop workspace that combines an AI assistant with
 integrated terminal sessions. It is built with Electron, TypeScript, and Ollama, so prompts
 and terminal activity can stay on your machine when your Ollama setup is local.
