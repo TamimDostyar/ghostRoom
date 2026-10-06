@@ -1,5 +1,5 @@
 import { OllamaProbe } from '../configuration/ollamaProbe';
-import { MODEL } from '../configuration/config';
+import { DEFAULT_MODEL } from '../configuration/config';
 
 abstract class Requirement{
     protected probe = new OllamaProbe();
@@ -17,7 +17,7 @@ class OllamaRequirement extends Requirement{
 }
 
 class ModelRequirement extends Requirement{
-    readonly name = MODEL;
+    readonly name = DEFAULT_MODEL;
 
     isInstalled(): Promise<boolean>{
         return this.probe.hasModel();

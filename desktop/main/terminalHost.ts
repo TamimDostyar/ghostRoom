@@ -18,7 +18,6 @@ export class TerminalHost implements TerminalSessionHooks {
     private readonly workingDir: string,
     private readonly commandFinished: CommandFinished
   ) {
-    ghost.onPrint((text) => this.active?.print(text))
     this.listen()
   }
 
@@ -32,10 +31,10 @@ export class TerminalHost implements TerminalSessionHooks {
     this.sessions.clear()
   }
 
-  runGhostCommand(input: string, sender: WebContents): string {
+  runGhostCommand(input: string, terminal: TerminalSession, sender: WebContents): string {
     const sessionBefore = this.ghost.current
     const driverBefore = this.ghost.driver
-    const output = this.ghost.run(input)
+    const output = this.ghost.run(input, terminal)
     if (this.ghost.current !== sessionBefore) sender.send('chat:load', this.ghost.current.messages)
     if (this.ghost.driver !== driverBefore) sender.send('chat:driver', this.ghost.driver)
     return output

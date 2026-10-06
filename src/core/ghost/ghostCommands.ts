@@ -6,30 +6,37 @@ import { ReportStore } from '../report/report';
 import { Database } from '../storage/database';
 import { GhostDoctor } from '../doctor/ghostDoctor';
 import { OllamaInstaller } from '../configuration/ollamaInstaller';
+import { OllamaProbe } from '../configuration/ollamaProbe';
+import { DOWNLOADBLE_LIST} from '../configuration/config';
 import type { AppPaths } from '../configuration/paths';
 import type { ModelRouter } from '../bot/router';
 import type { Session, SessionMessage } from '../session/session';
-
+import { ShellRunner } from '../base/shellRunner';
+import { CommandOutput } from './commandOutput';
+import type { GhostTerminal } from './commandOutput';
 interface Command{
     usage: string,
-    run: (args: string[]) => string[],
+    run: (args: string[], out: CommandOutput) => string[],
 }
 
-type Print = (text: string) => void;
+type DownloadStatus = (label: string | null) => void;
 
-export class GhostCommands{
+export class GhostCommands extends ShellRunner{
     static readonly PATTERN = /\x1b\]7771;([^\x07]*)\x07/g;
+    private static readonly DANCE = ['\\(^o^)/', '_(^o^)_', '/(^o^)\\', '_(^o^)_'];
+    private static readonly DANCE_FRAME_MS = 300;
 
     readonly binDir: string;
     readonly reportStore: ReportStore;
-    readonly installer = new OllamaInstaller();
+    private installer = new OllamaInstaller();
     driver = false;
 
     private sessions: SessionStore;
     private session: Session;
     private commandLog: string;
     private doctor = new GhostDoctor();
-    private printListener: Print = () => {};
+    private probe = new OllamaProbe();
+    private downloadListener: DownloadStatus = () => {};
 
     private commands: Record<string, Command> = {
         '--history': { usage: '--history', run: () => this.history() },
@@ -37,13 +44,16 @@ export class GhostCommands{
         '--newSession': { usage: '--newSession', run: () => this.newSession() },
         '--driver': { usage: '--driver [yes | no]', run: ([value]) => this.setDriver(value) },
         '--report': { usage: '--report', run: () => this.showReports() },
-        '--doctor': { usage: '--doctor', run: () => this.inBackground(this.checkRequirements()) },
-        '--models': { usage: '--models', run: () => this.listModels() },
-        '--model-switch': { usage: '--model-switch MODEL_NAME', run: ([name]) => this.switchModel(name) },
-        '--install-requirements': { usage: '--install-requirements', run: () => this.inBackground(this.installRequirements()) },
+        '--doctor': { usage: '--doctor', run: (_, out) => this.inBackground(out, this.checkRequirements(out)) },
+        '--models': { usage: '--models', run: (_, out) => this.inBackground(out, this.listModels(out)) },
+        '--model-switch': { usage: '--model-switch MODEL_NAME', run: ([name], out) => this.inBackground(out, this.switchModel(out, name)) },
+        '--install-requirements': { usage: '--install-requirements', run: (_, out) => this.inBackground(out, this.installRequirements(out)) },
+        '--listDownloadableModels': { usage: '--listDownloadableModels', run: (_, out) => this.inBackground(out, this.showDownloadableModels(out)) },
+        '--getDownloadableModel': { usage: '--getDownloadableModel MODEL_NAME', run: ([name], out) => this.getDownloadableModel(out, name) },
     };
 
     constructor(paths: AppPaths, private router: ModelRouter){
+        super();
         const db = new Database(paths.dataRoot);
         this.sessions = new SessionStore(paths.sessionRoot, db);
         this.reportStore = new ReportStore(paths.dataRoot, db);
@@ -57,20 +67,20 @@ export class GhostCommands{
         return this.session;
     }
 
-    onPrint(listener: Print): void{
-        this.printListener = listener;
+    onDownload(listener: DownloadStatus): void{
+        this.downloadListener = listener;
     }
 
     record(from: SessionMessage['from'], text: string, session: Session = this.session): void{
         this.sessions.append(session, from, text);
     }
 
-    run(input: string): string{
+    run(input: string, terminal: GhostTerminal): string{
         const [flag = '', ...args] = input.trim().split(/\s+/);
         this.logCommand(input.trim());
 
         const command = this.commands[flag];
-        const lines = command ? command.run(args) : this.usage();
+        const lines = command ? command.run(args, new CommandOutput(terminal)) : this.usage();
         return lines.map((line) => line + '\r\n').join('');
     }
 
@@ -116,15 +126,26 @@ export class GhostCommands{
         return [this.driver ? 'Driver mode on: Ghost can run commands in this terminal after you approve them' : 'Driver mode off'];
     }
 
-    private listModels(): string[]{
-        return this.router.list().map((name) => name === this.router.current.name ? `${name} (current)` : name);
+    // Only models that are actually installed in ollama can be used.
+    private async listModels(out: CommandOutput): Promise<void>{
+        for (const name of this.router.list()){
+            if (!(await this.probe.hasModel(name))){
+                continue;
+            }
+            out.print(name === this.router.current.name ? `${name} (current)` : name);
+        }
     }
 
-    private switchModel(name: string | undefined): string[]{
+    private async switchModel(out: CommandOutput, name: string | undefined): Promise<void>{
         if (!name){
-            return [`usage: ghost ${this.commands['--model-switch'].usage}`];
+            out.print(`usage: ghost ${this.commands['--model-switch'].usage}`);
+            return;
         }
-        return [this.router.switch(name) ? `Switched to ${name}` : `No model named ${name}. Try ghost --models`];
+        if (!(await this.probe.hasModel(name))){
+            out.print(`${name} is not installed. Download it with: ghost --getDownloadableModel ${name}`);
+            return;
+        }
+        out.print(this.router.switch(name) ? `Switched to ${name}` : `No model named ${name}`);
     }
 
     private showReports(): string[]{
@@ -139,24 +160,21 @@ export class GhostCommands{
         ]);
     }
 
-    private async checkRequirements(): Promise<void>{
+    private async checkRequirements(out: CommandOutput): Promise<void>{
         for (const line of await this.doctor.check()){
-            this.print(line);
+            out.print(line);
         }
     }
 
-    private installRequirements(): Promise<void>{
-        return this.installer.install((line) => this.print(line));
+    private installRequirements(out: CommandOutput): Promise<void>{
+        return this.installer.install((line) => out.print(line));
     }
 
-    // For slow commands: nothing is printed now, results arrive later through print().
-    private inBackground(task: Promise<void>): string[]{
-        task.catch((error) => this.print(`ghost: ${(error as Error).message}`));
+    // For slow commands: nothing is printed now, results arrive later through out.print().
+    private inBackground(out: CommandOutput, task: Promise<void>): string[]{
+        task.catch((error) => out.print(`ghost: ${(error as Error).message}`))
+            .finally(() => out.promptReady());
         return [];
-    }
-
-    private print(text: string): void{
-        this.printListener(text.replace(/\r?\n/g, '\r\n') + '\r\n');
     }
 
     private usage(): string[]{
@@ -174,8 +192,56 @@ export class GhostCommands{
         fs.writeFileSync(script, `#!/bin/sh\nprintf '\\033]7771;%s\\007' "$*"\n`);
         fs.chmodSync(script, 0o755);
     }
+    
+    private listDownloadableModels(): string[]{
+        return DOWNLOADBLE_LIST;
+    }
 
+    private async showDownloadableModels(out: CommandOutput): Promise<void>{
+        for (const name of this.listDownloadableModels()){
+            out.print(await this.probe.hasModel(name) ? `${name} (downloaded)` : name);
+        }
+    }
+
+    private getDownloadableModel(out: CommandOutput, modelName: string): string[] {
+        const modelNames = this.listDownloadableModels();
+        if (!modelName){
+            return ["Provide a model name. Retry and pass one of these available models", ...modelNames];
+        }
+
+        if (!modelNames.includes(modelName)){
+            return [`${modelName} is not found`];
+        }
+
+        return this.inBackground(out, this.downloadModel(out, modelName));
+    }
+
+    private async downloadModel(out: CommandOutput, modelName: string): Promise<void>{
+        this.downloadListener(`Downloading ${modelName}`);
+        let frame = 0;
+        const dance = setInterval(() => {
+            const dancer = GhostCommands.DANCE[frame++ % GhostCommands.DANCE.length];
+            out.replaceLine(`${dancer} downloading ${modelName}`);
+        }, GhostCommands.DANCE_FRAME_MS);
+
+        let installed = false;
+        try {
+            installed = await this.installer.pullChosenModel((line) => out.print(CommandOutput.CLEAR_LINE + line), modelName);
+        } finally {
+            clearInterval(dance);
+            out.replaceLine('');
+            this.downloadListener(null);
+        }
+        if (installed){
+            await this.switchModel(out, modelName);
+        }
+    }
+
+    
     private static formatTime(iso: string): string{
         return iso.slice(0, 16).replace('T', ' ');
     }
+
+
 }
+

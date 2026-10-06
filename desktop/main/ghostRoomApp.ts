@@ -5,6 +5,7 @@ import { AppPaths } from '../../src/core/configuration/paths'
 import { GhostAssistant } from '../../src/core/bot/assistant'
 import { ModelRouter } from '../../src/core/bot/router'
 import { OllamaIntelligence } from '../../src/core/bot/ollamaIntelligence'
+import { DOWNLOADBLE_LIST } from '../../src/core/configuration/config'
 import { GhostCommands } from '../../src/core/ghost/ghostCommands'
 import { ShellIntegration } from '../../src/core/terminal/shellIntegration'
 import { TerminalHost } from './terminalHost'
@@ -14,7 +15,7 @@ export class GhostRoomApp {
   private static readonly REPORT_INTERVAL_MS = 3 * 60 * 1000
 
   private readonly paths = new AppPaths()
-  private readonly router = new ModelRouter([new OllamaIntelligence()])
+  private readonly router = new ModelRouter(DOWNLOADBLE_LIST.map((name) => new OllamaIntelligence(name)))
   private readonly ghost = new GhostCommands(this.paths, this.router)
   private readonly assistant = new GhostAssistant(this.router)
   private readonly terminals: TerminalHost
@@ -44,6 +45,9 @@ export class GhostRoomApp {
     win.on('closed', () => this.terminals.killAll())
     this.assistant.onStatus((status) => {
       if (!win.isDestroyed()) win.webContents.send('chat:status', status)
+    })
+    this.ghost.onDownload((label) => {
+      if (!win.isDestroyed()) win.webContents.send('chat:status', label && { label })
     })
     win.webContents.once('did-finish-load', () => void this.prepareModel(win.webContents))
 

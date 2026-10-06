@@ -4,7 +4,7 @@ import { GhostCommands } from '../../src/core/ghost/ghostCommands'
 import type { FinishedCommand, ShellStream } from '../../src/core/terminal/shellIntegration'
 
 export interface TerminalSessionHooks {
-  runGhostCommand(input: string, sender: WebContents): string
+  runGhostCommand(input: string, terminal: TerminalSession, sender: WebContents): string
   onCommandFinished(command: FinishedCommand, sender: WebContents): void
   onExit(session: TerminalSession): void
 }
@@ -51,7 +51,7 @@ export class TerminalSession {
   private forwardOutput(data: string): void {
     if (this.sender.isDestroyed()) return
     const withGhostReplies = data.replace(GhostCommands.PATTERN, (_match, input: string) =>
-      this.hooks.runGhostCommand(input, this.sender)
+      this.hooks.runGhostCommand(input, this, this.sender)
     )
     const visible = this.stream.process(withGhostReplies, (command) => this.hooks.onCommandFinished(command, this.sender))
     this.print(visible)

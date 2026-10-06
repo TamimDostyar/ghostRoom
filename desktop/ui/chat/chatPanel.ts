@@ -7,6 +7,7 @@ export class ChatPanel {
   private static readonly GREETING = "What's new boss?"
   private static readonly BAR_WIDTH = 20
   private static readonly BAR_FRAME_MS = 150
+  private static readonly DANCE = ['\\(^o^)/', '_(^o^)_', '/(^o^)\\', '_(^o^)_']
 
   private readonly messages = document.getElementById('messages')!
   private readonly form = document.getElementById('chat-form') as HTMLFormElement
@@ -85,8 +86,9 @@ export class ChatPanel {
     if (!status) return
     let frame = 0
     const render = () => {
+      const dancer = ChatPanel.DANCE[Math.floor(frame / 2) % ChatPanel.DANCE.length]
       const filled = frame++ % (ChatPanel.BAR_WIDTH + 1)
-      this.status.textContent = `${status.label} [${'|'.repeat(filled)}${'·'.repeat(ChatPanel.BAR_WIDTH - filled)}]`
+      this.status.textContent = `${dancer} ${status.label} [${'|'.repeat(filled)}${'·'.repeat(ChatPanel.BAR_WIDTH - filled)}]`
     }
     render()
     this.statusTimer = setInterval(render, ChatPanel.BAR_FRAME_MS)
