@@ -11,12 +11,12 @@ type CommandFinished = (command: FinishedCommand, sender: WebContents) => void
 export class TerminalHost implements TerminalSessionHooks {
   private readonly sessions = new Map<number, TerminalSession>()
   private activeId: number | undefined
+  private commandFinishedListener: CommandFinished = () => {}
 
   constructor(
     private readonly ghost: GhostCommands,
     private readonly shell: ShellIntegration,
-    private readonly workingDir: string,
-    private readonly commandFinished: CommandFinished
+    private readonly workingDir: string
   ) {
     this.listen()
   }
@@ -26,25 +26,24 @@ export class TerminalHost implements TerminalSessionHooks {
     return this.activeId === undefined ? undefined : this.sessions.get(this.activeId)
   }
 
+  onCommandFinished(listener: CommandFinished): void {
+    this.commandFinishedListener = listener
+  }
+
   killAll(): void {
     this.sessions.forEach((session) => session.kill())
     this.sessions.clear()
   }
 
-  runGhostCommand(input: string, terminal: TerminalSession, sender: WebContents): string {
-    const sessionBefore = this.ghost.current
-    const driverBefore = this.ghost.driver
-    const output = this.ghost.run(input, terminal)
-    if (this.ghost.current !== sessionBefore) sender.send('chat:load', this.ghost.current.messages)
-    if (this.ghost.driver !== driverBefore) sender.send('chat:driver', this.ghost.driver)
-    return output
+  runGhostCommand(input: string, terminal: TerminalSession): string {
+    return this.ghost.run(input, terminal)
   }
 
-  onCommandFinished(command: FinishedCommand, sender: WebContents): void {
-    this.commandFinished(command, sender)
+  commandFinished(command: FinishedCommand, sender: WebContents): void {
+    this.commandFinishedListener(command, sender)
   }
 
-  onExit(session: TerminalSession): void {
+  exited(session: TerminalSession): void {
     this.sessions.delete(session.id)
     if (this.activeId === session.id) this.activeId = undefined
   }
@@ -60,17 +59,9 @@ export class TerminalHost implements TerminalSessionHooks {
   }
 
   private open(id: number, cols: number, rows: number, sender: WebContents): void {
-    const terminal = new Terminal({ cols, rows, cwd: this.workingDir, env: this.shellEnv() })
+    const terminal = new Terminal({ cols, rows, cwd: this.workingDir, env: this.shell.env(Terminal.defaultShell()) })
     const session = new TerminalSession(id, terminal, this.shell.stream(), sender, this)
     this.sessions.set(id, session)
     this.activeId = id
-  }
-
-  private shellEnv(): Record<string, string> {
-    return {
-      ...(process.env as Record<string, string>),
-      ...this.shell.env(Terminal.defaultShell()),
-      PATH: `${this.ghost.binDir}:${process.env.PATH}`
-    }
   }
 }

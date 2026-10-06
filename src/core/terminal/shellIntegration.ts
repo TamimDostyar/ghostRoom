@@ -51,12 +51,18 @@ export class ShellStream{
     }
 }
 
+// The "ghost" script on PATH prints its arguments inside OSC 7771, which the app catches and runs.
 export class ShellIntegration{
+    static readonly GHOST_COMMAND = /\x1b\]7771;([^\x07]*)\x07/g;
+
     private zdotdir: string;
+    private binDir: string;
 
     constructor(root: string){
         this.zdotdir = path.join(root, 'zsh');
+        this.binDir = path.join(root, 'bin');
         this.installHooks();
+        this.installGhostScript();
     }
 
     stream(): ShellStream{
@@ -64,10 +70,25 @@ export class ShellIntegration{
     }
 
     env(shell: string): Record<string, string>{
+        return {
+            ...(process.env as Record<string, string>),
+            ...this.zshEnv(shell),
+            PATH: `${this.binDir}:${process.env.PATH}`,
+        };
+    }
+
+    private zshEnv(shell: string): Record<string, string>{
         if (path.basename(shell) !== 'zsh'){
             return {};
         }
         return { ZDOTDIR: this.zdotdir, GHOST_USER_ZDOTDIR: process.env.ZDOTDIR ?? process.env.HOME ?? '' };
+    }
+
+    private installGhostScript(): void{
+        fs.mkdirSync(this.binDir, { recursive: true });
+        const script = path.join(this.binDir, 'ghost');
+        fs.writeFileSync(script, `#!/bin/sh\nprintf '\\033]7771;%s\\007' "$*"\n`);
+        fs.chmodSync(script, 0o755);
     }
 
     private installHooks(): void{

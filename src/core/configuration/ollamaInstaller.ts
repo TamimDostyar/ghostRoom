@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 
 import { ShellRunner } from '../base/shellRunner';
 import { OllamaProbe } from './ollamaProbe';
-import { DOWNLOAD_OLLAMA, DEFAULT_MODEL, OLLAMA_PULL_MODEL, WHICH_BREW, DOWNLOADBLE_LIST, PULL_MODEL_X } from './config';
+import { DOWNLOAD_OLLAMA, DEFAULT_MODEL, OLLAMA_PULL, WHICH_BREW } from './config';
 
 export type Log = (line: string) => void;
 
@@ -59,42 +59,20 @@ export class OllamaInstaller extends ShellRunner{
         return false;
     }
 
-    public async pullModel(log: Log): Promise<void>{
-        if (await this.probe.hasModel()){
-            log(`${DEFAULT_MODEL} is already installed`);
-            return;
-        }
-
-        log(`downloading ${DEFAULT_MODEL}, this can take a while`);
-        const output = await this.output(OLLAMA_PULL_MODEL);
-        if (await this.probe.hasModel()){
-            log(`${DEFAULT_MODEL} installed`);
-            return;
-        }
-        const tail = output.trim().split('\n').slice(-OllamaInstaller.FAILURE_TAIL_LINES).join('\n');
-        log(`${DEFAULT_MODEL} download failed:\n${tail}`);
-    }
-
-    public async pullChosenModel(log: Log, modelName: string): Promise<boolean>{
-        if (!DOWNLOADBLE_LIST.includes(modelName)){
-            log(`${modelName} is not supported, choose one of:`);
-            DOWNLOADBLE_LIST.forEach((model, index) => log(`${index}: ${model}`));
-            return false;
-        }
-        if (await this.probe.hasModel(modelName)){
-            log(`${modelName} is already installed`);
+    async pullModel(log: Log, name: string = DEFAULT_MODEL): Promise<boolean>{
+        if (await this.probe.hasModel(name)){
+            log(`${name} is already installed`);
             return true;
         }
 
-        log(`downloading ${modelName}, this can take a while`);
-        const output = await this.output(`${PULL_MODEL_X} ${modelName}`);
-        if (await this.probe.hasModel(modelName)){
-            log(`${modelName} installed`);
+        log(`downloading ${name}, this can take a while`);
+        const output = await this.output(`${OLLAMA_PULL} ${name}`);
+        if (await this.probe.hasModel(name)){
+            log(`${name} installed`);
             return true;
         }
         const tail = output.trim().split('\n').slice(-OllamaInstaller.FAILURE_TAIL_LINES).join('\n');
-        log(`${modelName} download failed:\n${tail}`);
+        log(`${name} download failed:\n${tail}`);
         return false;
     }
-
 }

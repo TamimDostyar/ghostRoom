@@ -34,6 +34,4 @@ export class OllamaIntelligence extends BaseArtificialIntelligence{
     isAvailable(): Promise<boolean>{
         return this.probe.isServerRunning();
     }
-
-    
 }

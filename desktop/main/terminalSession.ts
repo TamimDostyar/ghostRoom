@@ -1,12 +1,12 @@
 import type { WebContents } from 'electron'
 import type Terminal from '../../src/core/terminal/terminal'
-import { GhostCommands } from '../../src/core/ghost/ghostCommands'
+import { ShellIntegration } from '../../src/core/terminal/shellIntegration'
 import type { FinishedCommand, ShellStream } from '../../src/core/terminal/shellIntegration'
 
 export interface TerminalSessionHooks {
-  runGhostCommand(input: string, terminal: TerminalSession, sender: WebContents): string
-  onCommandFinished(command: FinishedCommand, sender: WebContents): void
-  onExit(session: TerminalSession): void
+  runGhostCommand(input: string, terminal: TerminalSession): string
+  commandFinished(command: FinishedCommand, sender: WebContents): void
+  exited(session: TerminalSession): void
 }
 
 export class TerminalSession {
@@ -50,10 +50,10 @@ export class TerminalSession {
 
   private forwardOutput(data: string): void {
     if (this.sender.isDestroyed()) return
-    const withGhostReplies = data.replace(GhostCommands.PATTERN, (_match, input: string) =>
-      this.hooks.runGhostCommand(input, this, this.sender)
+    const withGhostReplies = data.replace(ShellIntegration.GHOST_COMMAND, (_match, input: string) =>
+      this.hooks.runGhostCommand(input, this)
     )
-    const visible = this.stream.process(withGhostReplies, (command) => this.hooks.onCommandFinished(command, this.sender))
+    const visible = this.stream.process(withGhostReplies, (command) => this.hooks.commandFinished(command, this.sender))
     this.print(visible)
   }
 
@@ -67,7 +67,7 @@ export class TerminalSession {
 
   private handleExit(): void {
     clearInterval(this.titlePoll)
-    this.hooks.onExit(this)
+    this.hooks.exited(this)
     this.send('terminal:exit', this.id)
   }
 
