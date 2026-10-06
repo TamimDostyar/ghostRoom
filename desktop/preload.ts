@@ -15,19 +15,21 @@ const terminal = {
     ipcRenderer.on('terminal:exit', (_event, id: number) => listener(id))
 }
 
-type ChatMessage = { from: 'user' | 'ghost' | 'terminal', text: string }
-type ChatStatus = { label: string }
+type ChatMessage = { from: 'user' | 'ghost' | 'terminal', text: string, explainId?: number }
+type ChatStatus = { id: string, label: string | null }
 type ChatReply = { text: string, confirm?: { id: number, commands: string[] } }
 
 const chat = {
+  hello: (): Promise<{ messages: ChatMessage[], driver: boolean }> => ipcRenderer.invoke('chat:hello'),
   send: (text: string): Promise<ChatReply> => ipcRenderer.invoke('chat:send', text),
   confirm: (id: number, run: boolean): Promise<string> => ipcRenderer.invoke('chat:confirm', id, run),
+  explain: (id: number): Promise<string> => ipcRenderer.invoke('chat:explain', id),
   setDriver: (on: boolean) => ipcRenderer.send('chat:driver', on),
   onLoad: (listener: (messages: ChatMessage[]) => void) =>
     ipcRenderer.on('chat:load', (_event, messages) => listener(messages)),
   onMessage: (listener: (message: ChatMessage) => void) =>
     ipcRenderer.on('chat:message', (_event, message) => listener(message)),
-  onStatus: (listener: (status: ChatStatus | null) => void) =>
+  onStatus: (listener: (status: ChatStatus) => void) =>
     ipcRenderer.on('chat:status', (_event, status) => listener(status)),
   onDriver: (listener: (on: boolean) => void) =>
     ipcRenderer.on('chat:driver', (_event, on: boolean) => listener(on))

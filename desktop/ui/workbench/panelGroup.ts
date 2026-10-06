@@ -17,7 +17,7 @@ export class PanelGroup extends Group {
 
   protected actionButtons(): HTMLButtonElement[] {
     return [
-      IconButton.create(IconButton.PLUS, 'New terminal (Ctrl+Shift+`)', () => this.workbench.openView(this)),
+      IconButton.create(IconButton.PLUS, `New terminal (${Keyboard.panelTerminalLabel})`, () => this.workbench.openView(this)),
       IconButton.create(IconButton.TRASH, 'Kill terminal', () => this.active && this.workbench.closeView(this.active)),
       IconButton.create(IconButton.HIDE, `Hide panel (${Keyboard.modLabel}J)`, () => this.workbench.setPanelVisible(false))
     ]

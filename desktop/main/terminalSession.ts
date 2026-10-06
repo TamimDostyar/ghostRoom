@@ -14,6 +14,8 @@ export class TerminalSession {
 
   private readonly titlePoll: ReturnType<typeof setInterval>
   private title: string | undefined
+  // Set when the page that owned this terminal is gone, so a late exit or output can't reach a new page's tab with the same id.
+  private discarded = false
 
   constructor(
     readonly id: number,
@@ -44,12 +46,18 @@ export class TerminalSession {
     this.terminal.kill()
   }
 
+  discard(): void {
+    this.discarded = true
+    clearInterval(this.titlePoll)
+    this.terminal.kill()
+  }
+
   print(text: string): void {
     this.send('terminal:data', this.id, text)
   }
 
   private forwardOutput(data: string): void {
-    if (this.sender.isDestroyed()) return
+    if (this.discarded || this.sender.isDestroyed()) return
     const withGhostReplies = data.replace(ShellIntegration.GHOST_COMMAND, (_match, input: string) =>
       this.hooks.runGhostCommand(input, this)
     )
@@ -72,6 +80,6 @@ export class TerminalSession {
   }
 
   private send(channel: string, ...args: unknown[]): void {
-    if (!this.sender.isDestroyed()) this.sender.send(channel, ...args)
+    if (!this.discarded && !this.sender.isDestroyed()) this.sender.send(channel, ...args)
   }
 }

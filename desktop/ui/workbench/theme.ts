@@ -1,14 +1,18 @@
 export class TerminalTheme {
-  static readonly FONT_FAMILY = 'Menlo, "DejaVu Sans Mono", monospace'
+  private static readonly STYLE = getComputedStyle(document.documentElement)
+
+  static readonly FONT_FAMILY = TerminalTheme.cssVar('--font-mono')
   static readonly FONT_SIZE = 13
+  static readonly MIN_FONT_SIZE = 8
+  static readonly MAX_FONT_SIZE = 32
 
   // Shades of green, with red and yellow kept distinct so errors and syntax highlighting stay readable.
   static readonly COLORS = {
-    background: '#020604',
-    foreground: '#9fffc9',
-    cursor: '#00ff9c',
-    cursorAccent: '#020604',
-    selectionBackground: '#00ff9c40',
+    background: TerminalTheme.cssVar('--bg'),
+    foreground: TerminalTheme.cssVar('--term-text'),
+    cursor: TerminalTheme.cssVar('--green'),
+    cursorAccent: TerminalTheme.cssVar('--bg'),
+    selectionBackground: TerminalTheme.cssVar('--selection'),
     black: '#06120b',
     red: '#ff5f6d',
     green: '#00ff9c',
@@ -25,5 +29,9 @@ export class TerminalTheme {
     brightMagenta: '#b8ffd9',
     brightCyan: '#9dffe6',
     brightWhite: '#eafff3'
+  }
+
+  private static cssVar(name: string): string {
+    return TerminalTheme.STYLE.getPropertyValue(name).trim()
   }
 }

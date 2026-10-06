@@ -1,6 +1,7 @@
 import { ipcMain } from 'electron'
 import type { WebContents } from 'electron'
 import { DriverQueue } from '../../src/core/ghost/driverQueue'
+import { FailedCommands } from '../../src/core/ghost/failedCommands'
 import type { GhostAssistant } from '../../src/core/bot/assistant'
 import type { Conversation } from '../../src/core/session/conversation'
 import type { ReportStore } from '../../src/core/report/report'
@@ -17,6 +18,7 @@ export class ChatHost {
   private static readonly QUIET_EXIT_CODES = [0, 130]
 
   private readonly driverQueue = new DriverQueue()
+  private readonly failures = new FailedCommands()
 
   constructor(
     private readonly conversation: Conversation,
@@ -27,24 +29,24 @@ export class ChatHost {
     this.listen()
   }
 
-  async explainCommand(command: FinishedCommand, sender: WebContents): Promise<void> {
+  recordCommand(command: FinishedCommand, sender: WebContents): void {
     if (command.command.trim().startsWith('ghost')) return
     const session = this.conversation.current
     const line = `$ ${command.command}${command.exitCode ? `  (exit ${command.exitCode})` : ''}`
     this.conversation.record('terminal', line, session)
     this.reports.record(session.id, command)
-    ChatHost.send(sender, { from: 'terminal', text: line })
 
-    if (ChatHost.QUIET_EXIT_CODES.includes(command.exitCode)) return
-    const reply = await this.assistant.explainFailure(command)
-    this.conversation.record('ghost', reply, session)
-    if (this.conversation.current === session) ChatHost.send(sender, { from: 'ghost', text: reply })
+    const failed = !ChatHost.QUIET_EXIT_CODES.includes(command.exitCode)
+    const explainId = failed ? this.failures.add(command, session) : undefined
+    if (!sender.isDestroyed()) sender.send('chat:message', { from: 'terminal', text: line, explainId })
   }
 
   private listen(): void {
+    ipcMain.handle('chat:hello', () => ({ messages: this.conversation.current.messages, driver: this.conversation.driver }))
     ipcMain.on('chat:driver', (_event, on: boolean) => this.conversation.setDriver(on))
     ipcMain.handle('chat:send', (_event, text: string) => this.reply(text))
     ipcMain.handle('chat:confirm', (_event, id: number, run: boolean) => this.confirm(id, run))
+    ipcMain.handle('chat:explain', (_event, id: number) => this.explain(id))
   }
 
   private async reply(text: string): Promise<ChatReply> {
@@ -60,6 +62,14 @@ export class ChatHost {
     return { text: reply, confirm: this.conversation.driver ? this.driverQueue.queue(reply) : undefined }
   }
 
+  private async explain(id: number): Promise<string> {
+    const failure = this.failures.take(id)
+    if (!failure) return 'Already explained'
+    const reply = await this.assistant.explainFailure(failure.command)
+    this.conversation.record('ghost', reply, failure.session)
+    return reply
+  }
+
   private confirm(id: number, run: boolean): string {
     const commands = this.driverQueue.take(id)
     if (!commands) return 'Already answered'
@@ -69,9 +79,5 @@ export class ChatHost {
     if (!terminal) return 'No terminal open, nothing ran'
     commands.forEach((command) => terminal.run(command))
     return 'Ran'
-  }
-
-  private static send(sender: WebContents, message: { from: 'terminal' | 'ghost', text: string }): void {
-    if (!sender.isDestroyed()) sender.send('chat:message', message)
   }
 }

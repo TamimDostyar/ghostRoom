@@ -31,8 +31,9 @@ export class TerminalHost implements TerminalSessionHooks {
   }
 
   killAll(): void {
-    this.sessions.forEach((session) => session.kill())
+    this.sessions.forEach((session) => session.discard())
     this.sessions.clear()
+    this.activeId = undefined
   }
 
   runGhostCommand(input: string, terminal: TerminalSession): string {
@@ -44,6 +45,7 @@ export class TerminalHost implements TerminalSessionHooks {
   }
 
   exited(session: TerminalSession): void {
+    if (this.sessions.get(session.id) !== session) return
     this.sessions.delete(session.id)
     if (this.activeId === session.id) this.activeId = undefined
   }
@@ -59,7 +61,9 @@ export class TerminalHost implements TerminalSessionHooks {
   }
 
   private open(id: number, cols: number, rows: number, sender: WebContents): void {
-    const terminal = new Terminal({ cols, rows, cwd: this.workingDir, env: this.shell.env(Terminal.defaultShell()) })
+    this.sessions.get(id)?.discard()
+    const shell = Terminal.defaultShell()
+    const terminal = new Terminal({ shell, args: this.shell.args(shell), cols, rows, cwd: this.workingDir, env: this.shell.env(shell) })
     const session = new TerminalSession(id, terminal, this.shell.stream(), sender, this)
     this.sessions.set(id, session)
     this.activeId = id

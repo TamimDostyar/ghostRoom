@@ -1,9 +1,12 @@
 import { Sash } from './sash'
+import { TerminalTheme } from './theme'
 
 interface LayoutPrefs {
   chatWidth?: string
   panelHeight?: string
   chatHidden?: boolean
+  panelHidden?: boolean
+  fontSize?: number
 }
 
 export class Layout {
@@ -16,6 +19,7 @@ export class Layout {
   private readonly app = document.getElementById('app')!
   private readonly workbench = document.getElementById('workbench')!
   private readonly activityBar = document.getElementById('activity')!
+  private terminalFontSize = TerminalTheme.FONT_SIZE
 
   constructor() {
     new Sash(document.getElementById('chat-sash')!, (event) => this.resizeChat(event))
@@ -27,14 +31,32 @@ export class Layout {
     return !this.workbench.classList.contains('panel-hidden')
   }
 
+  get fontSize(): number {
+    return this.terminalFontSize
+  }
+
+  set fontSize(size: number) {
+    this.terminalFontSize = size
+    this.save()
+  }
+
+  get chatVisible(): boolean {
+    return !this.app.classList.contains('chat-hidden')
+  }
+
   showPanel(visible: boolean): void {
-    this.workbench.classList.toggle('panel-hidden', !visible)
-    this.markActivity('toggle-panel', visible)
+    this.setPanelHidden(!visible)
+    this.save()
   }
 
   toggleChat(): void {
-    this.setChatHidden(!this.app.classList.contains('chat-hidden'))
+    this.setChatHidden(this.chatVisible)
     this.save()
+  }
+
+  private setPanelHidden(hidden: boolean): void {
+    this.workbench.classList.toggle('panel-hidden', hidden)
+    this.markActivity('toggle-panel', !hidden)
   }
 
   private setChatHidden(hidden: boolean): void {
@@ -65,7 +87,9 @@ export class Layout {
     const prefs: LayoutPrefs = {
       chatWidth: this.app.style.getPropertyValue('--chat-width'),
       panelHeight: this.workbench.style.getPropertyValue('--panel-height'),
-      chatHidden: this.app.classList.contains('chat-hidden')
+      chatHidden: !this.chatVisible,
+      panelHidden: !this.panelVisible,
+      fontSize: this.terminalFontSize
     }
     try {
       localStorage.setItem(Layout.PREFS_KEY, JSON.stringify(prefs))
@@ -80,6 +104,8 @@ export class Layout {
     if (prefs.chatWidth) this.app.style.setProperty('--chat-width', prefs.chatWidth)
     if (prefs.panelHeight) this.workbench.style.setProperty('--panel-height', prefs.panelHeight)
     if (prefs.chatHidden) this.setChatHidden(true)
+    if (prefs.panelHidden) this.setPanelHidden(true)
+    if (prefs.fontSize) this.terminalFontSize = prefs.fontSize
   }
 
   private static clamp(value: number, min: number, max: number): number {

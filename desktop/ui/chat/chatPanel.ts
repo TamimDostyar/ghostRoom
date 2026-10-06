@@ -12,11 +12,14 @@ export class ChatPanel {
   private readonly messages = document.getElementById('messages')!
   private readonly form = document.getElementById('chat-form') as HTMLFormElement
   private readonly input = document.getElementById('chat-input') as HTMLInputElement
+  private readonly sendButton = document.getElementById('chat-send') as HTMLButtonElement
   private readonly driverButton = document.getElementById('driver')!
   private readonly status = document.getElementById('status')!
   private readonly formatter = new MessageFormatter()
   private driverOn = false
+  private waiting = false
   private statusTimer: ReturnType<typeof setInterval> | undefined
+  private readonly statuses = new Map<string, string>()
 
   constructor(private readonly statusBar: StatusBar) {
     this.form.addEventListener('submit', (event) => {
@@ -27,20 +30,38 @@ export class ChatPanel {
 
     Bridge.chat.onLoad((history) => this.loadHistory(history))
     Bridge.chat.onMessage((message) => this.addMessage(message))
-    Bridge.chat.onStatus((status) => this.showStatus(status))
+    Bridge.chat.onStatus((status) => this.updateStatus(status))
     Bridge.chat.onDriver((on) => this.showDriver(on))
 
-    this.addMessage({ from: 'ghost', text: ChatPanel.GREETING })
+    void this.restore()
+  }
+
+  private async restore(): Promise<void> {
+    const { messages, driver } = await Bridge.chat.hello()
+    this.loadHistory(messages)
+    this.showDriver(driver)
   }
 
   private async submit(): Promise<void> {
     const text = this.input.value.trim()
-    if (!text) return
+    if (!text || this.waiting) return
     this.input.value = ''
     this.addMessage({ from: 'user', text })
-    const reply = await Bridge.chat.send(text)
-    this.addMessage({ from: 'ghost', text: reply.text })
-    if (reply.confirm) this.addConfirm(reply.confirm.id, reply.confirm.commands)
+    this.setWaiting(true)
+    try {
+      const reply = await Bridge.chat.send(text)
+      this.addMessage({ from: 'ghost', text: reply.text })
+      if (reply.confirm) this.addConfirm(reply.confirm.id, reply.confirm.commands)
+    } catch (error) {
+      this.addMessage({ from: 'ghost', text: `Ghost could not answer: ${(error as Error).message}` })
+    } finally {
+      this.setWaiting(false)
+    }
+  }
+
+  private setWaiting(waiting: boolean): void {
+    this.waiting = waiting
+    this.sendButton.disabled = waiting
   }
 
   private loadHistory(history: ChatMessage[]): void {
@@ -49,7 +70,7 @@ export class ChatPanel {
     history.forEach((message) => this.addMessage(message))
   }
 
-  private addMessage({ from, text }: ChatMessage): void {
+  private addMessage({ from, text, explainId }: ChatMessage): void {
     const message = document.createElement('div')
     message.className = `message ${from}`
     if (from === 'ghost') {
@@ -57,7 +78,20 @@ export class ChatPanel {
     } else {
       message.textContent = text
     }
+    if (explainId !== undefined) message.append(this.explainButton(explainId))
     this.append(message)
+  }
+
+  private explainButton(id: number): HTMLButtonElement {
+    const button = ChatPanel.pill('EXPLAIN')
+    button.classList.add('explain')
+    button.addEventListener('click', async () => {
+      button.disabled = true
+      const reply = await Bridge.chat.explain(id)
+      button.remove()
+      this.addMessage({ from: 'ghost', text: reply })
+    })
+    return button
   }
 
   private addConfirm(id: number, commands: string[]): void {
@@ -80,15 +114,21 @@ export class ChatPanel {
     this.append(box)
   }
 
-  private showStatus(status: ChatStatus | null): void {
+  private updateStatus({ id, label }: ChatStatus): void {
+    this.statuses.delete(id)
+    if (label) this.statuses.set(id, label)
+    this.showStatus([...this.statuses.values()].pop())
+  }
+
+  private showStatus(label: string | undefined): void {
     clearInterval(this.statusTimer)
-    this.status.hidden = !status
-    if (!status) return
+    this.status.hidden = !label
+    if (!label) return
     let frame = 0
     const render = () => {
       const dancer = ChatPanel.DANCE[Math.floor(frame / 2) % ChatPanel.DANCE.length]
       const filled = frame++ % (ChatPanel.BAR_WIDTH + 1)
-      this.status.textContent = `${dancer} ${status.label} [${'|'.repeat(filled)}${'·'.repeat(ChatPanel.BAR_WIDTH - filled)}]`
+      this.status.textContent = `${dancer} ${label} [${'|'.repeat(filled)}${'·'.repeat(ChatPanel.BAR_WIDTH - filled)}]`
     }
     render()
     this.statusTimer = setInterval(render, ChatPanel.BAR_FRAME_MS)

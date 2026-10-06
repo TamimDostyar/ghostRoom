@@ -12,6 +12,9 @@
   --green-deep: #00b86f;
   --glow: #00ff9c26;
   --danger: #ff5f6d;
+  --term-text: #9fffc9;
+  --selection: #00ff9c40;
+  --font-mono: Menlo, 'DejaVu Sans Mono', monospace;
 }
 
 * {
@@ -34,7 +37,7 @@ body {
   overflow: hidden;
   background: var(--bg);
   color: var(--text);
-  font: 12px/1.5 Menlo, 'DejaVu Sans Mono', monospace;
+  font: 12px/1.5 var(--font-mono);
 }
 
 svg {
@@ -71,6 +74,9 @@ svg {
   background: var(--surface);
   -webkit-app-region: drag;
 }
+.platform-darwin #titlebar {
+  padding-left: 80px;
+}
 .logo {
   font-weight: bold;
   font-size: 11px;
@@ -96,7 +102,12 @@ svg {
   min-height: 0;
   display: grid;
   grid-template-columns: 44px var(--chat-width) 4px 1fr;
+  grid-template-areas: 'activity chat chat-sash workbench';
 }
+#activity { grid-area: activity; }
+#chat { grid-area: chat; }
+#chat-sash { grid-area: chat-sash; }
+#workbench { grid-area: workbench; }
 #app.chat-hidden {
   grid-template-columns: 44px 0 0 1fr;
 }
@@ -170,7 +181,11 @@ svg {
   min-height: 0;
   display: grid;
   grid-template-rows: 1fr 4px var(--panel-height);
+  grid-template-areas: 'editors' 'panel-sash' 'panel';
 }
+#editors { grid-area: editors; }
+#panel-sash { grid-area: panel-sash; }
+#panel { grid-area: panel; }
 #workbench.panel-hidden {
   grid-template-rows: 1fr 0 0;
 }
@@ -345,6 +360,25 @@ svg {
 .term .xterm {
   height: 100%;
 }
+.find-bar {
+  position: absolute;
+  top: 6px;
+  right: 16px;
+  z-index: 5;
+  padding: 4px;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  background: var(--surface-2);
+  box-shadow: 0 2px 8px #000a;
+}
+.find-bar input {
+  width: 200px;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+}
 .term .xterm-viewport {
   background: var(--bg) !important;
 }
@@ -418,6 +452,10 @@ svg {
   padding: 0 8px;
   opacity: 0.55;
   font-size: 0.92em;
+}
+.message.terminal .explain {
+  margin-left: 8px;
+  vertical-align: 1px;
 }
 .message.confirm {
   border-left: 2px solid var(--green);
@@ -538,6 +576,10 @@ svg {
 }
 #chat-form button:hover {
   background: var(--surface-3);
+}
+#chat-form button:disabled {
+  opacity: 0.35;
+  cursor: default;
 }
 
 /* Status bar */

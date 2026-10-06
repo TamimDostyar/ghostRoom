@@ -7,7 +7,6 @@ interface FinishedCommand{
     output: string,
 }
 
-// The zsh hooks mark a command's start with OSC 7772;B and its end with OSC 7772;E;<exit code>;<command>.
 export class ShellStream{
     private static readonly PATTERN = /\x1b\]7772;([^\x07]*)\x07/g;
     private static readonly MAX_OUTPUT = 4000;
@@ -69,10 +68,15 @@ export class ShellIntegration{
         return new ShellStream();
     }
 
+    args(shell: string): string[]{
+        return ['zsh', 'bash'].includes(path.basename(shell)) ? ['-l'] : [];
+    }
+
     env(shell: string): Record<string, string>{
         return {
             ...(process.env as Record<string, string>),
             ...this.zshEnv(shell),
+            GHOST_BIN: this.binDir,
             PATH: `${this.binDir}:${process.env.PATH}`,
         };
     }
@@ -91,18 +95,15 @@ export class ShellIntegration{
         fs.chmodSync(script, 0o755);
     }
 
+    // .zshrc switches ZDOTDIR back for good, so zsh then reads the user's .zlogin by itself.
     private installHooks(): void{
         fs.mkdirSync(this.zdotdir, { recursive: true });
-        fs.writeFileSync(path.join(this.zdotdir, '.zshenv'), [
-            '__ghost_zdotdir=$ZDOTDIR',
-            'ZDOTDIR=${GHOST_USER_ZDOTDIR:-$HOME}',
-            '[ -f "$ZDOTDIR/.zshenv" ] && source "$ZDOTDIR/.zshenv"',
-            'ZDOTDIR=$__ghost_zdotdir',
-            '',
-        ].join('\n'));
-        fs.writeFileSync(path.join(this.zdotdir, '.zshrc'), [
+        this.writeHook('.zshenv', ShellIntegration.sourceUserFile('.zshenv'));
+        this.writeHook('.zprofile', ShellIntegration.sourceUserFile('.zprofile'));
+        this.writeHook('.zshrc', [
             'ZDOTDIR=${GHOST_USER_ZDOTDIR:-$HOME}',
             '[ -f "$ZDOTDIR/.zshrc" ] && source "$ZDOTDIR/.zshrc"',
+            '[ -n "$GHOST_BIN" ] && path=("$GHOST_BIN" $path)',
             '__ghost_preexec() { __ghost_cmd=$1; printf \'\\033]7772;B\\007\' }',
             '__ghost_precmd() {',
             '  local code=$?',
@@ -111,8 +112,20 @@ export class ShellIntegration{
             '}',
             'preexec_functions+=(__ghost_preexec)',
             'precmd_functions=(__ghost_precmd $precmd_functions)',
-            '',
-        ].join('\n'));
+        ]);
+    }
+
+    private writeHook(name: string, lines: string[]): void{
+        fs.writeFileSync(path.join(this.zdotdir, name), [...lines, ''].join('\n'));
+    }
+
+    private static sourceUserFile(name: string): string[]{
+        return [
+            '__ghost_zdotdir=$ZDOTDIR',
+            'ZDOTDIR=${GHOST_USER_ZDOTDIR:-$HOME}',
+            `[ -f "$ZDOTDIR/${name}" ] && source "$ZDOTDIR/${name}"`,
+            'ZDOTDIR=$__ghost_zdotdir',
+        ];
     }
 }
 

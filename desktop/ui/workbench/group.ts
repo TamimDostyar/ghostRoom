@@ -88,7 +88,9 @@ export abstract class Group {
         event.preventDefault()
         this.element.classList.add('drop-target')
       })
-      target.addEventListener('dragleave', () => this.element.classList.remove('drop-target'))
+      target.addEventListener('dragleave', (event) => {
+        if (!this.element.contains(event.relatedTarget as Node | null)) this.element.classList.remove('drop-target')
+      })
       target.addEventListener('drop', (event) => {
         event.preventDefault()
         this.element.classList.remove('drop-target')

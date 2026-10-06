@@ -1,10 +1,13 @@
 import { Bridge } from '../bridge'
 import { EditorGroup } from './editorGroup'
+import { FindBar } from './findBar'
+import { Keyboard } from './keyboard'
 import { Layout } from './layout'
 import { PanelGroup } from './panelGroup'
 import { Sash } from './sash'
 import { Shortcuts } from './shortcuts'
 import { TerminalView } from './terminalView'
+import { TerminalTheme } from './theme'
 import type { Group } from './group'
 import type { StatusBar } from '../statusBar'
 
@@ -13,6 +16,7 @@ export class Workbench {
   private readonly views = new Map<number, TerminalView>()
   private readonly layout = new Layout()
   private readonly panel = new PanelGroup(this)
+  private readonly findBar = new FindBar()
   private editorGroups: EditorGroup[] = []
   private focusedGroup: Group = this.panel
   private focused: TerminalView | null = null
@@ -28,12 +32,12 @@ export class Workbench {
   start(): void {
     this.focusedGroup = this.addEditorGroup()
     this.openView(this.focusedGroup)
-    this.openView(this.panel)
+    if (this.layout.panelVisible) this.openView(this.panel)
     this.focusedGroup.active?.focus()
   }
 
   openView(group: Group): TerminalView {
-    const view = new TerminalView(this)
+    const view = new TerminalView(this, this.layout.fontSize)
     this.views.set(view.id, view)
     group.add(view)
     this.statusBar.setTerminalCount(this.views.size)
@@ -102,6 +106,11 @@ export class Workbench {
 
   toggleChat(): void {
     this.layout.toggleChat()
+    const view = this.focused ?? this.focusedEditorGroup.active
+    requestAnimationFrame(() => {
+      view?.refit()
+      if (!this.layout.chatVisible) view?.focus()
+    })
   }
 
   cycleTabs(step: number): void {
@@ -110,6 +119,16 @@ export class Workbench {
 
   clearFocused(): void {
     this.focused?.clear()
+  }
+
+  openFind(): void {
+    if (this.focused) this.findBar.open(this.focused)
+  }
+
+  zoom(step: number): void {
+    const size = step === 0 ? TerminalTheme.FONT_SIZE : this.layout.fontSize + step
+    this.layout.fontSize = Math.min(TerminalTheme.MAX_FONT_SIZE, Math.max(TerminalTheme.MIN_FONT_SIZE, size))
+    this.views.forEach((view) => view.setFontSize(this.layout.fontSize))
   }
 
   copySelection(): void {
@@ -173,6 +192,7 @@ export class Workbench {
   }
 
   private discard(view: TerminalView): void {
+    this.findBar.forget(view)
     view.group?.remove(view)
     this.views.delete(view.id)
     view.dispose()
@@ -211,16 +231,22 @@ export class Workbench {
   }
 
   private bindActivityBar(): void {
-    const actions: Record<string, () => void> = {
-      'toggle-chat': () => this.toggleChat(),
-      'new-window': () => this.newWindow(),
-      'split': () => this.splitRight(),
-      'toggle-panel': () => this.togglePanel()
+    const mod = Keyboard.modLabel
+    const actions: Record<string, { title: string, run: () => void }> = {
+      'toggle-chat': { title: `Ghost chat (${mod}B)`, run: () => this.toggleChat() },
+      'new-window': { title: `New window (${mod}T)`, run: () => this.newWindow() },
+      'split': { title: `Split window (${mod}\\)`, run: () => this.splitRight() },
+      'toggle-panel': { title: `Terminal panel (${mod}J)`, run: () => this.togglePanel() }
     }
-    document.getElementById('activity')!.addEventListener('click', (event) => {
+    const activity = document.getElementById('activity')!
+    activity.querySelectorAll<HTMLElement>('.act').forEach((button) => {
+      const title = actions[button.dataset.action ?? '']?.title ?? ''
+      button.title = title
+      button.setAttribute('aria-label', title)
+    })
+    activity.addEventListener('click', (event) => {
       const button = (event.target as HTMLElement).closest<HTMLElement>('.act')
-      const action = button?.dataset.action
-      if (action) actions[action]?.()
+      actions[button?.dataset.action ?? '']?.run()
     })
   }
 

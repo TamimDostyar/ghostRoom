@@ -1,4 +1,4 @@
-import { BrowserWindow, Menu } from 'electron'
+import { app, BrowserWindow, Menu, shell } from 'electron'
 import { join } from 'path'
 import { AppPaths } from '../../src/core/configuration/paths'
 import { DOWNLOADABLE_MODELS } from '../../src/core/configuration/config'
@@ -15,6 +15,7 @@ import { Database } from '../../src/core/storage/database'
 import { ShellIntegration } from '../../src/core/terminal/shellIntegration'
 import { TerminalHost } from './terminalHost'
 import { ChatHost } from './chatHost'
+import { WindowBoundsStore } from './windowBoundsStore'
 
 export class GhostRoomApp {
   private static readonly REPORT_INTERVAL_MS = 3 * 60 * 1000
@@ -30,6 +31,7 @@ export class GhostRoomApp {
   private readonly ghost = new GhostCommands(this.paths, this.conversation, this.reports, this.models)
   private readonly terminals = new TerminalHost(this.ghost, new ShellIntegration(this.paths.appRoot), this.paths.workingDir)
   private readonly chat = new ChatHost(this.conversation, this.reports, this.assistant, this.terminals)
+  private readonly windowBounds = new WindowBoundsStore(this.paths.appRoot)
   private window: BrowserWindow | null = null
 
   start(): void {
@@ -40,9 +42,9 @@ export class GhostRoomApp {
   }
 
   private connectEvents(): void {
-    this.terminals.onCommandFinished((command, sender) => void this.chat.explainCommand(command, sender))
-    this.assistant.onStatus((status) => this.send('chat:status', status))
-    this.models.onDownload((label) => this.send('chat:status', label && { label }))
+    this.terminals.onCommandFinished((command, sender) => this.chat.recordCommand(command, sender))
+    this.assistant.onStatus((status) => this.send('chat:status', { id: 'thinking', label: status?.label ?? null }))
+    this.models.onDownload((label) => this.send('chat:status', { id: 'download', label }))
     this.conversation.onSessionChanged((session) => this.send('chat:load', session.messages))
     this.conversation.onDriverChanged((on) => this.send('chat:driver', on))
   }
@@ -51,10 +53,27 @@ export class GhostRoomApp {
     this.window = new BrowserWindow({
       width: 1400,
       height: 860,
+      ...this.windowBounds.load(),
       backgroundColor: '#020604',
-      webPreferences: { preload: join(__dirname, '../preload/preload.js') }
+      titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
+      trafficLightPosition: { x: 12, y: 9 },
+      webPreferences: {
+        preload: join(__dirname, '../preload/preload.js'),
+        contextIsolation: true,
+        sandbox: true,
+        nodeIntegration: false
+      }
     })
+    this.window.on('close', () => this.windowBounds.save(this.window!.getNormalBounds()))
     this.window.on('closed', () => this.terminals.killAll())
+    this.window.webContents.on('did-start-navigation', (details) => {
+      if (details.isMainFrame && !details.isSameDocument) this.terminals.killAll()
+    })
+    this.window.webContents.on('render-process-gone', () => this.terminals.killAll())
+    this.window.webContents.setWindowOpenHandler(({ url }) => {
+      if (/^https?:\/\//.test(url)) void shell.openExternal(url)
+      return { action: 'deny' }
+    })
     this.window.webContents.once('did-finish-load', () => void this.prepareModel())
 
     if (process.env.ELECTRON_RENDERER_URL) {
@@ -69,7 +88,8 @@ export class GhostRoomApp {
   }
 
   private async prepareModel(): Promise<void> {
-    await this.installer.install((line) => this.send('chat:status', { label: line }))
+    await this.installer.install((line) => this.send('chat:status', { id: 'setup', label: line }))
+    this.send('chat:status', { id: 'setup', label: null })
     await this.assistant.load()
   }
 
@@ -86,7 +106,10 @@ export class GhostRoomApp {
       { role: 'editMenu' },
       {
         label: 'View',
-        submenu: [{ role: 'reload' }, { role: 'toggleDevTools' }, { type: 'separator' }, { role: 'togglefullscreen' }]
+        submenu: [
+          ...(app.isPackaged ? [] : [{ role: 'reload' as const }, { role: 'toggleDevTools' as const }, { type: 'separator' as const }]),
+          { role: 'togglefullscreen' }
+        ]
       },
       { label: 'Window', submenu: [{ role: 'minimize' }, { role: 'zoom' }] }
     ]))

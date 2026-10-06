@@ -15,7 +15,11 @@ export class Shortcuts {
       KeyB: () => workbench.toggleChat(),
       KeyK: () => workbench.clearFocused(),
       BracketLeft: () => workbench.cycleTabs(-1),
-      BracketRight: () => workbench.cycleTabs(1)
+      BracketRight: () => workbench.cycleTabs(1),
+      KeyF: () => workbench.openFind(),
+      Equal: () => workbench.zoom(1),
+      Minus: () => workbench.zoom(-1),
+      Digit0: () => workbench.zoom(0)
     }
   }
 
