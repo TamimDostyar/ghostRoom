@@ -35,9 +35,18 @@ const chat = {
     ipcRenderer.on('chat:driver', (_event, on: boolean) => listener(on))
 }
 
+const config = {
+  save: (filePath: string, content: string): Promise<void> => ipcRenderer.invoke('config:save', filePath, content),
+  restore: (filePath: string): Promise<string> => ipcRenderer.invoke('config:restore', filePath),
+  onOpen: (listener: (config: { filePath: string, content: string }) => void) =>
+    ipcRenderer.on('config:open', (_event, value) => listener(value))
+}
+
 export type TerminalApi = typeof terminal
 export type ChatApi = typeof chat
+export type ConfigApi = typeof config
 export type { ChatMessage, ChatStatus }
 
 contextBridge.exposeInMainWorld('terminal', terminal)
 contextBridge.exposeInMainWorld('chat', chat)
+contextBridge.exposeInMainWorld('config', config)

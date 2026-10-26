@@ -9,6 +9,7 @@ import type { ModelCommands } from './modelCommands';
 import type { AppPaths } from '../configuration/paths';
 import type { Conversation } from '../session/conversation';
 import type { ReportStore } from '../report/report';
+import type {EditConfiguration} from './editConfig'
 
 export class GhostCommands{
     private commandLog: string;
@@ -23,8 +24,10 @@ export class GhostCommands{
         '--install-requirements': new BackgroundCommand('--install-requirements', (_, out) => this.models.installRequirements(out)),
         '--models': new BackgroundCommand('--models', (_, out) => this.models.listInstalled(out)),
         '--model-switch': new BackgroundCommand('--model-switch MODEL_NAME', ([name], out) => this.models.switchTo(out, name)),
-        '--listDownloadableModels': new BackgroundCommand('--listDownloadableModels', (_, out) => this.models.listDownloadable(out)),
-        '--getDownloadableModel': new BackgroundCommand('--getDownloadableModel MODEL_NAME', ([name], out) => this.models.download(out, name)),
+        '--ls-models': new BackgroundCommand('--ls-models', (_, out) => this.models.listDownloadable(out)),
+        '--ls-d-models': new BackgroundCommand('--ls-d-models MODEL_NAME', ([name], out) => this.models.download(out, name)),
+        '--edit-config': new BackgroundCommand('--edit-config', () => this.config.compile()),
+
     };
 
     constructor(
@@ -32,6 +35,7 @@ export class GhostCommands{
         private conversation: Conversation,
         private reports: ReportStore,
         private models: ModelCommands,
+        private config: EditConfiguration
     ){
         this.commandLog = path.join(paths.dataRoot, 'commands.jsonl');
     }

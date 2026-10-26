@@ -61,6 +61,24 @@
       <span id="term-count">0 terminals</span>
     </footer>
 
+    <section id="config-editor" hidden>
+      <div class="config-dialog">
+        <div class="config-dialog-head">
+          <div>
+            <strong>EDIT CONFIGURATION</strong>
+            <small id="config-path"></small>
+          </div>
+          <button id="config-cancel" title="Close">×</button>
+        </div>
+        <textarea id="config-input" spellcheck="false" aria-label="Configuration JSON"></textarea>
+        <div class="config-dialog-foot">
+        <span id="config-status"></span>
+        <button id="config-restore">Restore defaults</button>
+        <button id="config-save">Save</button>
+        </div>
+      </div>
+    </section>
+
     <script type="module" src="./renderer.ts"></script>
   </body>
 </html>

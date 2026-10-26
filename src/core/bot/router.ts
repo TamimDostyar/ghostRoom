@@ -17,6 +17,11 @@ export class ModelRouter{
         return [...this.models.keys()];
     }
 
+    replace(models: BaseArtificialIntelligence[], preferredName: string): void {
+        this.models = new Map(models.map((model) => [model.name, model]));
+        this.active = this.models.get(preferredName) ?? models[0];
+    }
+
     switch(name: string): boolean{
         const model = this.models.get(name);
         if (!model){

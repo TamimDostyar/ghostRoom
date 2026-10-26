@@ -143,6 +143,92 @@ svg {
 .act.active {
   color: var(--green);
 }
+
+#config-editor {
+  position: fixed;
+  inset: 30px 0 24px;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  padding: 32px;
+  background: #020604e6;
+}
+
+#config-editor[hidden] {
+  display: none;
+}
+
+.config-dialog {
+  width: min(900px, 100%);
+  height: min(700px, 100%);
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  box-shadow: 0 0 30px #00000099;
+}
+
+.config-dialog-head,
+.config-dialog-foot {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.config-dialog-head strong {
+  display: block;
+  color: var(--green);
+  font-size: 11px;
+  letter-spacing: 0.15em;
+}
+
+.config-dialog-head small {
+  display: block;
+  margin-top: 2px;
+  color: var(--dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.config-dialog-head button {
+  margin-left: auto;
+  color: var(--dim);
+  font-size: 20px;
+}
+
+#config-input {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  padding: 16px;
+  resize: none;
+  border: 0;
+  outline: 0;
+  background: var(--bg);
+  color: var(--term-text);
+  font: 13px/1.6 var(--font-mono);
+  tab-size: 4;
+}
+
+.config-dialog-foot {
+  justify-content: flex-end;
+  border-top: 1px solid var(--border);
+  border-bottom: 0;
+}
+
+#config-status {
+  margin-right: auto;
+  color: var(--dim);
+}
+
+#config-save {
+  padding: 5px 14px;
+  border: 1px solid var(--green-deep);
+  color: var(--green);
+}
 .act.active::before {
   content: '';
   position: absolute;
