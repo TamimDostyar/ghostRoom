@@ -1,0 +1,21 @@
+# Start with ./run-docker.sh: it prepares XQuartz so the app window shows on the Mac.
+services:
+  ghostroom:
+    build: .
+    user: ghostroom
+    init: true                    # reap ollama/shell child processes
+    environment:
+      - DISPLAY=host.docker.internal:0
+      - XAUTH_DATA                # XQuartz cookie, set by run-docker.sh
+    # Docker's default permissions (no cap_drop/no-new-privileges) so sudo and apt work;
+    # root here is still confined to the container
+    volumes:
+      # Docker-managed volume (not a folder on the Mac): keeps Ollama login/models,
+      # chat history and settings across restarts
+      - ghostroom-home:/home/ghostroom
+    shm_size: 2gb
+    mem_limit: 4g
+    pids_limit: 512
+
+volumes:
+  ghostroom-home:

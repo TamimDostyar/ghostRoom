@@ -30,7 +30,7 @@ export abstract class BaseArtificialIntelligence{
     }
 
     // Walks up from the bundle and the working directory until it finds src/skills.
-    private static findSkillsDir(): string{
+    public static findSkillsDir(): string{
         for (const start of [__dirname, process.cwd()]){
             for (let dir = start; path.dirname(dir) !== dir; dir = path.dirname(dir)){
                 const candidate = path.join(dir, 'src', 'skills');
