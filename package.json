@@ -1,7 +1,7 @@
 {
   "name": "ghostroom",
   "version": "1.0.0",
-  "description": "",
+  "description": "A local-first desktop workspace with an AI assistant and integrated terminals.",
   "main": "out/main/main.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
@@ -15,7 +15,7 @@
     "url": "git+https://github.com/TamimDostyar/GhostRoom.git"
   },
   "keywords": [],
-  "author": "",
+  "author": "TamimDostyar <tamimdostyar@users.noreply.github.com>",
   "license": "ISC",
   "type": "commonjs",
   "bugs": {
@@ -77,7 +77,7 @@
     "linux": {
       "icon": "build/icon.png",
       "target": [
-        "AppImage"
+        "deb"
       ],
       "category": "Development"
     }

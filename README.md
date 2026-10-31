@@ -66,50 +66,23 @@ matches the machine running the build.
 
 ### Linux
 
-Install ImageMagick and FUSE support first:
+Install ImageMagick first:
 
 ```sh
 sudo apt update
-sudo apt install imagemagick libfuse2t64
+sudo apt install imagemagick
 ```
 
-Then build the AppImage:
+Then build the Debian package:
 
 ```sh
 ./build-linux.sh
 ```
 
-The resulting `.AppImage` is written to `release/`. Make it executable before launching it:
+The resulting `.deb` is written to `release/`. Install it with:
 
 ```sh
-chmod +x release/*.AppImage
-./release/*.AppImage
-```
-
-On distributions that provide the older FUSE package, use `libfuse2` instead of
-`libfuse2t64`.
-
-## Linux command-line launcher
-
-To make the AppImage available as `ghostroom` from your shell, replace the path below with
-the AppImage you built:
-
-```sh
-APPIMAGE="$PWD/release/GhostRoom-1.0.0-x86_64.AppImage"
-mkdir -p "$HOME/Applications" "$HOME/.local/bin"
-cp "$APPIMAGE" "$HOME/Applications/GhostRoom.AppImage"
-cat > "$HOME/.local/bin/ghostroom" <<'EOF'
-#!/bin/sh
-APPIMAGE_EXTRACT_AND_RUN=1 exec "$HOME/Applications/GhostRoom.AppImage" "$@"
-EOF
-chmod +x "$HOME/.local/bin/ghostroom"
-```
-
-If `$HOME/.local/bin` is not already on your `PATH`, add it to your shell profile and open a
-new terminal:
-
-```sh
-export PATH="$HOME/.local/bin:$PATH"
+sudo apt install ./release/*.deb
 ```
 
 ## Troubleshooting
@@ -131,16 +104,6 @@ rm -rf node_modules
 pnpm install
 ```
 
-### Extract an AppImage manually
-
-If your system cannot run AppImages because of FUSE, extract it and launch the unpacked
-application:
-
-```sh
-./release/*.AppImage --appimage-extract
-./squashfs-root/AppRun
-```
-
 ## Project scripts
 
 | Command | Description |
@@ -149,7 +112,7 @@ application:
 | `pnpm build` | Build the application |
 | `pnpm package` | Package a macOS build (an alias for `./build.sh`) |
 | `./build.sh` | Build a macOS DMG |
-| `./build-linux.sh` | Build a Linux AppImage |
+| `./build-linux.sh` | Build a Linux Debian package |
 
 ## License
 
