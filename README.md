@@ -118,3 +118,12 @@ pnpm install
 
 This project is currently published under the ISC license. See
 [`package.json`](package.json) for the project metadata.
+
+
+
+Some frequent issues you may face running this in Kali:
+    - Electron uninstann and error running the app
+    Retry this:
+        - pnpm rebuild electron
+        - pnpm exec electron --version
+        - pnpm dev
