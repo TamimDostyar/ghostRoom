@@ -114,6 +114,9 @@ pnpm install
 | `./build.sh` | Build a macOS DMG |
 | `./build-linux.sh` | Build a Linux Debian package |
 
+
+<b>For security reasons, the improved version of this software is no longer publicly available.</b> 
+
 ## License
 
 This project is currently published under the ISC license. See
